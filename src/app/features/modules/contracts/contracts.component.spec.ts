@@ -6,11 +6,25 @@ import { AuthService } from '../../../core/auth.service';
 import { GoogleDriveService } from '../../../core/google-drive.service';
 import { DocumentsService } from '../documents/documents.service';
 import { DocumentRecord } from '../documents/document-record';
+import { ContractRecord } from './contract-record';
+import { ContractsService } from './contracts.service';
 import { ContractsComponent } from './contracts.component';
 
 const authStub = {
   user: signal<{ uid: string; email: string } | null>({ uid: 'u1', email: 'a@b.com' }),
   waitForAuthState: async () => null,
+};
+
+// Bileşen set() ile bu sinyale yazdığından stub gerçek davranışını taklit etmelidir;
+// aksi halde yüklenen sözleşmeler listede görünmez.
+const contractsSignal = signal<ContractRecord[]>([]);
+const contractsServiceStub = {
+  contracts: contractsSignal.asReadonly(),
+  set: (contracts: ContractRecord[]) => contractsSignal.set(contracts),
+  get: () => contractsSignal(),
+  find: vi.fn(() => null),
+  loadFromDrive: vi.fn(async () => [] as ContractRecord[]),
+  mirrorToDrive: vi.fn(async () => undefined),
 };
 
 const driveStub = {
@@ -59,6 +73,7 @@ function setValue(fixture: { nativeElement: HTMLElement }, selector: string, val
 describe('ContractsComponent', () => {
   beforeEach(async () => {
     localStorage.clear();
+    contractsSignal.set([]);
     driveStub.loadSheetRows.mockReset();
     driveStub.loadSheetRows.mockResolvedValue([]);
     driveStub.writeSheet.mockClear();
@@ -71,6 +86,10 @@ describe('ContractsComponent', () => {
       providers: [
         { provide: AuthService, useValue: authStub },
         { provide: GoogleDriveService, useValue: driveStub },
+        {
+          provide: ContractsService,
+          useValue: contractsServiceStub,
+        },
         {
           provide: ActivatedRoute,
           useValue: { snapshot: { paramMap: convertToParamMap({ recordNumber: 'DOS-000001' }) } },
@@ -125,7 +144,7 @@ describe('ContractsComponent', () => {
     expect(table.textContent).toContain('SOZ-000001');
     expect(table.textContent).toContain('ABC Ltd. Şti.');
     expect(table.textContent).toContain('DOS-000001');
-    expect(table.textContent).toContain('1.250,75 ₺');
+    expect(table.textContent).toContain('1.250,75');
   });
 
   it('yeni sözleşme ekler ve "sözleşmeler" tablosuna yazar', async () => {

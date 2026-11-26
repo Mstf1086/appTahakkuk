@@ -25,7 +25,8 @@ Hesaplama** modülü ise misafirler tarafından da giriş yapılmadan kullanıla
   kullanıcılara gösterilir; oturum yoksa `/login?returnUrl=...` adresine yönlendirilir.
 - **Misafir erişimi**: `/` (varsayılan sayfa) ve `/anasayfa` misafirlere açıktır; anasayfada
   modül kartları görünür, giriş bağlantısı üst menüde bulunur. `/modules/damga-vergisi-modulu`,
-  `/modules/dosya` ve `/modules/sozlesme/:recordNumber` de herkese açıktır; modüller shell içinde
+  `/modules/dosya`, `/modules/sozlesme/:recordNumber` ve
+  `/modules/hiktb/:recordNumber/:contractId` de herkese açıktır; modüller shell içinde
   açıldığı için üst menü ve footer
   misafirler için de görünür.
 - **Modül kategorileri**: anasayfada **Ana Modüller** (Dosya Modülü, altında Sözleşme Modülü
@@ -156,9 +157,10 @@ sekmede bağlantı korunur. Çıkışta (elle veya 30 dakika işlem yapılmamas�
 uygulamaya ait tüm tarayıcı kayıtları (`tahakkuk.` anahtarları) ve Drive bağlantı durumu
 temizlenir; erişim token'ı hiçbir zaman saklanmaz.
 
-Uygulama Drive'ında iki Google Sheets tablosu tutulur: Dosya Modülü için **dosyalar**,
-Sözleşme Modülü için **sözleşmeler**. Her ikisi de değişiklikte başlık satırıyla baştan
-yazılır (`GoogleDriveService.writeSheet`), okuma `loadSheetRows` ile yapılır.
+Uygulama Drive'ında üç Google Sheets tablosu tutulur: Dosya Modülü için **dosyalar**,
+Sözleşme Modülü için **sözleşmeler**, HİKTB modülü için **hizmet işleri kabul teklif belgeleri**.
+Her biri değişiklikte başlık satırıyla baştan yazılır (`GoogleDriveService.writeSheet`),
+okuma `loadSheetRows` ile yapılır.
 
 Consent screen doğrulamasında istenen bağlantılar uygulama içinde yayınlanır:
 `https://tahakkuk.web.app/policy` (gizlilik politikası) ve
@@ -200,6 +202,9 @@ Uygulamada:
   listelenmez).
 - `/modules/sozlesme/:recordNumber` → dosya kaydına bağlı sözleşme modülü; erişim Dosya
   Modülü'ndeki "Sözleşme Aç" düğmesiyledir (menülerde listelenmez).
+- `/modules/hiktb/:recordNumber/:contractId` → Hizmet İşleri Kabul Teklif Belgesi modülü; yalnızca
+  türü "hizmet" olan dosya kaydının sözleşme listesindeki "Belge Aç" düğmesiyle açılır, ilgili
+  sözleşmeye bağlıdır (adres ve guard üzerinden doğrulanır; menülerde listelenmez).
 - `/profile` → giriş yapmış kullanıcıların profil bilgileri (korumalı; menüde yalnızca giriş
   yapmışlara görünür).
 - `/policy` → gizlilik politikası (herkese açık; OAuth doğrulamasında kullanılan adres).
@@ -294,7 +299,8 @@ src/
 │   │   ├── legal/*                 # Gizlilik politikasi (/policy) ve kullanim koşullari (/terms)
 │   │   ├── modules/stamp-tax/*    # Damga vergisi hesaplama (herkese açık)
 │   │   ├── modules/documents/*    # Dosya modülü: kayıt listesi, popup menüler, Drive sheet
-│   │   └── modules/contracts/*    # Sözleşme modülü: kayda bağlı sözleşmeler, Drive sheet
+│   │   ├── modules/contracts/*    # Sözleşme modülü: kayda bağlı sözleşmeler, Drive sheet
+│   │   ├── modules/hiktb/*        # HİKTB modülü: sözleşmeye bağlı kabul teklif belgeleri
 │   ├── app.routes.ts              # Rotalar (public + korumalı)
 │   └── app.config.ts              # Provider'lar, Türkçe locale
 ├── environments/environment.ts    # .env'den üretilir (commit edilmez)
@@ -349,6 +355,37 @@ listeye girmek için dosya kaydına ihtiyaç duyduğunuzdan erişim Dosya Modül
   silindiğinde tablo, Dosya Modülü'ndeki gibi başlık satırıyla **baştan yazılır**.
 - **Depolama**: sözleşmeler tarayıcıda kalıcı olarak tutulmaz; tablo okuması Drive
   üzerinden yapılır, yerel liste sayfa yenilemesinde Drive'dan yeniden kurulur.
+- **Tablolar okunurken "Yükleniyor…"**: Drive'dan kayıtlar gelene kadar listenin olduğu
+  yerde hareketli bir gösterge belirir; yükleme bitince tablo yerini alır.
+
+### Hizmet İşleri Kabul Teklif Belgesi (`/modules/hiktb/:recordNumber/:contractId`)
+
+Türü **hizmet** olan dosya kayıtlarının sözleşmelerine bağlı kabul teklif belgesi (KİK056.0/H)
+düzenlemek için; erişim yalnızca Sözleşme Modülü listesindeki **"Belge Aç"** düğmesiyledir:
+
+- **Erişim kuralı**: adres doğrulanamazsa (kayıt yoksa Dosya Modülü'ne, türü hizmet değilse veya
+  sözleşme eşleşmezse Sözleşme Modülü'ne) kullanıcı yönlendirilir; belge her zaman bir dosya
+  kaydı ve bir sözleşmeye bağlıdır.
+- **Belge listesi**: ilgili sözleşmeye kayıtlı belgeler tablo halinde listelenir (BELGE ID,
+  yüklenici, tarihler, tutar); belge başına `Sil` onayı vardır.
+- **Belge ID**: `HİKTB-000001` biçiminde benzersiz kimlik alır ve tabloda BELGE ID sütununda
+  görünür; sıralama ve tekilleştirme bu kimliğe göre yapılır.
+- **Belge formu**: sözleşmeden yüklenici adı, sözleşme tarihi ve bedel öndoldurulur; işin
+  süresi, bitirilme tarihleri, süre uzatımları, ön inceleme tarihi, dilekçe tarihi, talimat
+  veren, günün tarihi, görevli bilgileri ve unvanları doldurulur. Zorunlu alanlar boşsa
+  form altında Türkçe hata gösterilir.
+- **Otomatik Drive senkronizasyonu**: modül açıldığında Drive'daki
+  **hizmet işleri kabul teklif belgeleri** tablosu otomatik yüklenir; belge eklendiğinde veya
+  silindiğinde tablo başlık satırıyla **baştan yazılır**. Tablolar okunurken liste yerinde
+  "Yükleniyor…" göstergesi belirir.
+
+### Biçimler
+
+- **Tutarlar**: `555.555,00` (binlik ayraç nokta, ondalık virgül, iki ondalık basamak);
+  hiçbir yerde `₺` simgesi kullanılmaz. Rakam girilen inputlar `555.555,00`
+  placeholder'ıyla aynı biçimi kabul eder.
+- **Tarihler**: kullanıcıya `31.12.2026` (gg.aa.yyyy) olarak gösterilir; form ve veri katmanında
+  `YYYY-AA-GG` tutulur.
 
 ### Damga Vergisi Hesaplama (`/modules/damga-vergisi-modulu`)
 
@@ -361,9 +398,10 @@ listeye girmek için dosya kaydına ihtiyaç duyduğunuzdan erişim Dosya Modül
 | 5 | Tevkifat kesintisi | Manuel giriş |
 | 6 | Ödenecek tutar | `KDV dahil fatura bedeli − damga vergisi kesintisi − tevkifat kesintisi` (sistemsel) |
 
-Tutarlar kuruş hassasiyetinde yuvarlanır ve Türkçe para birimi biçiminde (`₺1.000,00`)
-gösterilir. Modül giriş gerektirmez; yalnızca anasayfadaki yardımcı modül kartı üzerinden erişilir
-(menülerde ve giriş ekranında listelenmez).
+Tutarlar kuruş hassasiyetinde yuvarlanır ve `555.555,00` biçiminde gösterilir (₺ simgesi
+kullanılmaz). Girdiler boş açılır, `555.555,00` örneği placeholder olarak görünür ve hata
+mesajı için ayrılan satır sabit yüksekliktedir (sayfa kaymaz). Modül giriş gerektirmez; yalnızca
+anasayfadaki yardımcı modül kartı üzerinden erişilir (menülerde ve giriş ekranında listelenmez).
 
 ## SEO
 

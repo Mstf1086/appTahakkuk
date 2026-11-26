@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AuthService } from '../../../core/auth.service';
 import { ErrorLogger } from '../../../core/error-logger';
@@ -9,8 +9,10 @@ import {
   toDriveErrorMessage,
 } from '../../../core/google-drive.service';
 import { SeoService } from '../../../core/seo.service';
+import { formatTarih, formatTutar, parseTutar } from '../../../core/format';
 import { DocumentsService } from '../documents/documents.service';
 import { DocumentRecord } from '../documents/document-record';
+import { ContractsService } from './contracts.service';
 import {
   CONTRACT_SHEET_HEADERS,
   ContractRecord,
@@ -20,7 +22,6 @@ import {
   loadContracts,
   sortContracts,
   toContractSheetRow,
-  tutarLabel,
   validateContractInput,
 } from './contract-record';
 
@@ -35,18 +36,19 @@ type ModalMode = 'closed' | 'form' | 'delete';
 })
 export class ContractsComponent {
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly formBuilder = inject(FormBuilder);
   private readonly authService = inject(AuthService);
   private readonly seoService = inject(SeoService);
   private readonly logger = inject(ErrorLogger);
   private readonly documentsService = inject(DocumentsService);
-  private readonly drive = inject(GoogleDriveService);
+  readonly drive = inject(GoogleDriveService);
+  private readonly contractsService = inject(ContractsService);
 
   readonly user = this.authService.user;
   readonly records = this.documentsService.records;
 
-  private readonly allContracts = signal<ContractRecord[]>([]);
-  private readonly loading = signal(false);
+  readonly loading = signal(false);
   private readonly autoLoaded = signal(false);
 
   readonly modal = signal<ModalMode>('closed');
@@ -54,6 +56,8 @@ export class ContractsComponent {
   readonly formErrors = signal<Record<string, string>>({});
   readonly saveMessage = signal('');
   readonly saveError = signal('');
+
+  private readonly allContracts = this.contractsService.contracts;
 
   readonly form = this.formBuilder.nonNullable.group({
     firmaAdi: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(200)]],
@@ -138,7 +142,7 @@ export class ContractsComponent {
       tutar: raw.tutar.trim(),
       sozlesmeTarihi: raw.sozlesmeTarihi,
     });
-    this.allContracts.set(created.contracts);
+    this.contractsService.set(created.contracts);
     this.modal.set('closed');
     this.saveError.set('');
     this.saveMessage.set('Sözleşme eklendi.');
@@ -152,7 +156,7 @@ export class ContractsComponent {
     }
     const updated = deleteContract(this.allContracts(), id);
     if (updated.changed) {
-      this.allContracts.set(updated.contracts);
+      this.contractsService.set(updated.contracts);
       this.saveMessage.set('Sözleşme silindi.');
       void this.mirrorToDrive();
     }
@@ -175,7 +179,7 @@ export class ContractsComponent {
       const rows = await this.drive.loadSheetRows(CONTRACTS_SHEET_NAME, [
         ...CONTRACT_SHEET_HEADERS,
       ]);
-      this.allContracts.set(sortContracts(loadContracts(rows)));
+      this.contractsService.set(sortContracts(loadContracts(rows)));
       this.saveMessage.set('Drive\'daki "sözleşmeler" tablosu yüklendi.');
     } catch (error) {
       this.logger.error('Drive\'dan sözleşme yükleme başarısız', error);
@@ -199,5 +203,20 @@ export class ContractsComponent {
     }
   }
 
-  tutarLabel = tutarLabel;
+  // Sözleşme için HİKTB modülünü açar; yalnızca türü "hizmet" olan dosya kayıtlarında
+  // gösterilir ve guard tarafında da doğrulanır.
+  openHiktb(contract: ContractRecord): void {
+    void this.router.navigate([
+      '/modules/hiktb',
+      contract.recordNumber,
+      contract.contractId,
+    ]);
+  }
+
+  tutarLabel(value: string): string {
+    const parsed = parseTutar(value);
+    return parsed === null ? value : formatTutar(parsed);
+  }
+
+  tarih = formatTarih;
 }

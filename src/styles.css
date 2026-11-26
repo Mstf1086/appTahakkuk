@@ -15,3 +15,33 @@ body {
   min-width: 320px;
   min-height: 100vh;
 }
+
+/* Drive kayıtları yüklenene kadar listelerin yerinde duran hareketli gösterge
+   (Dosya, Sözleşme ve HİKTB modülleri ortak kullanır — bileşen bütçelerini
+   aşmamak için yalnızca burada tanımlıdır). */
+.loading-state {
+  margin: 0;
+  padding: 2rem;
+  border: 1px dashed #d1d5db;
+  border-radius: 0.75rem;
+  color: #6b7280;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+}
+
+.spinner {
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid #cbd5f5;
+  border-top-color: #4f46e5;
+  border-radius: 50%;
+  animation: loading-spin 0.8s linear infinite;
+}
+
+@keyframes loading-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

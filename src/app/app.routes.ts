@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/auth.guard';
+import { hiktbContractGuard } from './features/modules/contracts/contract-guard.service';
 
 export const routes: Routes = [
   {
@@ -38,6 +39,13 @@ export const routes: Routes = [
             (m) => m.ContractsComponent,
           ),
         title: 'Sözleşme Modülü | Tahakkuk',
+      },
+      {
+        path: 'modules/hiktb/:recordNumber/:contractId',
+        canActivate: [hiktbContractGuard],
+        loadComponent: () =>
+          import('./features/modules/hiktb/hiktb.component').then((m) => m.HiktbComponent),
+        title: 'Hizmet İşleri Kabul Teklif Belgesi | Tahakkuk',
       },
       {
         path: 'profile',

@@ -21,42 +21,46 @@
       <label for="amountExcludingVat">KDV hariç fatura bedeli</label>
       <input
         id="amountExcludingVat"
-        type="number"
+        type="text"
         inputmode="decimal"
-        min="0"
-        step="0.01"
+        placeholder="555.555,00"
         formControlName="amountExcludingVat"
+        autocomplete="off"
       />
-      @if (form.controls.amountExcludingVat.touched && form.controls.amountExcludingVat.invalid) {
-        <p class="field-error">Sıfırdan büyük bir tutar girin.</p>
+      @if (amountExcludingVatError(); as message) {
+        <p class="field-error-slot">{{ message }}</p>
+      } @else {
+        <p class="field-error-slot" aria-hidden="true"></p>
       }
 
       <label for="vatAmount">KDV bedeli</label>
       <input
         id="vatAmount"
-        type="number"
+        type="text"
         inputmode="decimal"
-        min="0"
-        step="0.01"
+        placeholder="555.555,00"
         formControlName="vatAmount"
+        autocomplete="off"
       />
-      @if (form.controls.vatAmount.touched && form.controls.vatAmount.invalid) {
-        <p class="field-error">Sıfırdan büyük bir tutar girin.</p>
+      @if (vatAmountError(); as message) {
+        <p class="field-error-slot">{{ message }}</p>
+      } @else {
+        <p class="field-error-slot" aria-hidden="true"></p>
       }
 
       <label for="withholdingDeduction">Tevkifat kesintisi</label>
       <input
         id="withholdingDeduction"
-        type="number"
+        type="text"
         inputmode="decimal"
-        min="0"
-        step="0.01"
+        placeholder="555.555,00"
         formControlName="withholdingDeduction"
+        autocomplete="off"
       />
-      @if (
-        form.controls.withholdingDeduction.touched && form.controls.withholdingDeduction.invalid
-      ) {
-        <p class="field-error">Sıfırdan büyük bir tutar girin.</p>
+      @if (withholdingDeductionError(); as message) {
+        <p class="field-error-slot">{{ message }}</p>
+      } @else {
+        <p class="field-error-slot" aria-hidden="true"></p>
       }
 
       <button type="button" class="reset" (click)="reset()">Formu temizle</button>

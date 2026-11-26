@@ -53,7 +53,7 @@ describe('contract-record', () => {
     expect(parseTutar('1250')).toBe(1250);
     expect(parseTutar('')).toBeNull();
     expect(parseTutar('abc')).toBeNull();
-    expect(tutarLabel('1.250,75')).toBe('1.250,75 ₺');
+    expect(tutarLabel('1.250,75')).toBe('1.250,75');
   });
 
   it('validateContractInput zorunlu alanları ve biçimleri denetler', () => {

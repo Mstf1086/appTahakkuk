@@ -7,6 +7,34 @@ sürümler [Semantic Versioning](https://semver.org/lang/tr/) kurallarına uyar.
 son bileşeni bir artırılır (`0.0.1` → `0.0.2`); `0.0` (major.minor) kısmı yalnızca proje sahibi
 istediğinde değiştirilir.
 
+## [0.0.28] - 2026-11-26
+
+### Eklenen
+
+- **Hizmet İşleri Kabul Teklif Belgesi (HİKTB) modülü** (`/modules/hiktb/:recordNumber/:contractId`):
+  Türü **hizmet** olan dosya kayıtlarının sözleşme listesinde **"Belge Aç"** düğmesi görünür;
+  modül yalnızca ilgili sözleşmenin kaydından açılır ve o sözleşmeye bağlıdır (adres ile
+  koruma guard'ı üzerinden doğrulanır). Belge, `docs/HİZMET İŞLERİ KABUL TEKLİF BELGESİ.doc`
+  (KİK056.0/H) formundaki verileri içerir: işin adı, yüklenici, sözleşme tarihi/bedeli, işin
+  süresi, sözleşme bitiş tarihi, süre uzatmaları, uzatımlı bitiş tarihi, işin bitirildiği tarih,
+  ön inceleme tarihi, talep tarihi, talimat veren, günün tarihi, görevli bilgileri ve unvanları.
+  Belgeler `HİKTB-000001` biçiminde benzersiz kimlik alır ve Drive'daki
+  **"hizmet işleri kabul teklif belgeleri"** tablosuna (başlık satırıyla) yazılır; modül
+  açıldığında tablodaki mevcut belgeler otomatik yüklenir. Listede belge başına silme onayı vardır.
+- **Yükleme göstergesi**: Dosya Modülü, Sözleşme Modülü ve HİKTB modülünde Drive kayıtları
+  yüklenene kadar listenin olduğu yerde hareketli "Yükleniyor…" göstergesi görünür.
+
+### Değiştirilen
+
+- **Tutar biçimi `555.555,00` (₺ yok)**: Rakam girilen tüm inputlar (damga vergisi modülündeki
+  üç alan ve sözleşme tutarı) artık boş açılır, `555.555,00` placeholder'ı gösterir ve Türkçe
+  tutar yazımı doğrulanır; tüm tutar gösterimleri (sonuç paneli, sözleşme listesi, Drive
+  tabloları) binlik ayraçlı, iki ondalıklı ve **₺ simgesiz** biçimdedir. Hatalı yazımda alanın
+  altında sabit yükseklikte hata satırı göründüğünden sayfa kaymaz.
+- **Tarih biçimi `31.12.2026`**: Tüm tarih görüntülemeleri (dosya listesi ve panel, sözleşme
+  listesi ve panel, HİKTB belgeleri) `gg.aa.yyyy` biçimindedir; kayıt/giriş alanları YYYY-AA-GG
+  olarak çalışmaya devam eder.
+
 ## [0.0.27] - 2026-11-25
 
 ### Eklenen

@@ -18,6 +18,7 @@ const STORAGE_KEY = 'tahakkuk.driveLink';
 const FOLDER_NAME = 'tahakkuk.web.app';
 export const DOCUMENTS_SHEET_NAME = 'dosyalar';
 export const CONTRACTS_SHEET_NAME = 'sözleşmeler';
+export const HIKTB_SHEET_NAME = 'hizmet işleri kabul teklif belgeleri';
 const SHEET_MIME_TYPE = 'application/vnd.google-apps.spreadsheet';
 const CONSENT_TOKEN_TIMEOUT = 45000;
 const SILENT_TOKEN_TIMEOUT = 15000;

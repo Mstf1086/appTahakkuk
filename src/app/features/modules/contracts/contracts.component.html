@@ -38,7 +38,7 @@
         </div>
         <div>
           <dt>Alım tarihi</dt>
-          <dd>{{ record.alimTarihi }}</dd>
+          <dd>{{ tarih(record.alimTarihi) }}</dd>
         </div>
         @if (record.aciklama) {
           <div>
@@ -82,7 +82,9 @@
       }
     </div>
 
-    @if (contracts().length === 0) {
+    @if (loading()) {
+      <p class="loading-state"><span class="spinner" aria-hidden="true"></span> Yükleniyor…</p>
+    } @else if (contracts().length === 0) {
       <p class="empty-state">Bu kayda ait sözleşme yok. "Yeni sözleşme" ile ekleyin.</p>
     } @else {
       <div class="table-wrap">
@@ -106,8 +108,18 @@
                 <td>{{ contract.firmaAdi }}</td>
                 <td>{{ contract.vergiNo }}</td>
                 <td>{{ tutarLabel(contract.tutar) }}</td>
-                <td>{{ contract.sozlesmeTarihi }}</td>
+                <td>{{ tarih(contract.sozlesmeTarihi) }}</td>
                 <td>
+                  @if (record()?.turu === 'hizmet') {
+                    <button
+                      type="button"
+                      class="action action--small"
+                      title="Bu sözleşme için kabul teklif belgesi aç"
+                      (click)="openHiktb(contract)"
+                    >
+                      Belge Aç
+                    </button>
+                  }
                   <button
                     type="button"
                     class="action action--small"
@@ -156,7 +168,14 @@
           }
 
           <label for="tutar">Sözleşme tutarı</label>
-          <input id="tutar" type="text" inputmode="decimal" formControlName="tutar" autocomplete="off" />
+          <input
+            id="tutar"
+            type="text"
+            inputmode="decimal"
+            placeholder="555.555,00"
+            formControlName="tutar"
+            autocomplete="off"
+          />
           @if (formErrors()['tutar']) {
             <p class="field-error">{{ formErrors()['tutar'] }}</p>
           }

@@ -9,6 +9,7 @@ import {
   toDriveErrorMessage,
 } from '../../../core/google-drive.service';
 import { SeoService } from '../../../core/seo.service';
+import { formatTarih } from '../../../core/format';
 import { DocumentsService } from './documents.service';
 import {
   DOCUMENT_SHEET_HEADERS,
@@ -62,6 +63,8 @@ export class DocumentsComponent {
   readonly formErrors = signal<Record<string, string>>({});
   readonly saveMessage = signal('');
   readonly saveError = signal('');
+  // Drive'dan yükleme sürerken kayıt listesinin yerine "Yükleniyor" göstergesi çıkar.
+  readonly loading = signal(false);
   private driveLoading = false;
   private driveAutoLoaded = false;
 
@@ -227,10 +230,11 @@ export class DocumentsComponent {
     void this.router.navigate(['/modules/sozlesme', record.recordNumber]);
   }
 
-  // Drive'daki "dosyalar" tablosundaki kayıtları okur ve listeye ekler (yinilenenler atlanır).
+  // Drive'daki "dosyalar" tablosundaki kayıtları okur ve listeye ekler (yinelenenler atlanır).
   async loadFromDrive(): Promise<void> {
     this.saveMessage.set('');
     this.saveError.set('');
+    this.loading.set(true);
     this.driveLoading = true;
 
     try {
@@ -269,6 +273,7 @@ export class DocumentsComponent {
       this.saveError.set(toDriveErrorMessage(error));
     } finally {
       this.driveLoading = false;
+      this.loading.set(false);
     }
   }
 
@@ -279,4 +284,5 @@ export class DocumentsComponent {
   turuLabel = turuLabel;
   usuluLabel = usuluLabel;
   usulDetayiLabel = usulDetayiLabel;
+  tarihLabel = formatTarih;
 }

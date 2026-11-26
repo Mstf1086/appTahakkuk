@@ -61,7 +61,9 @@
     <p class="form-status form-status--idle">Bilgi mesajı burada görünür.</p>
   }
 
-  @if (records().length === 0) {
+  @if (loading()) {
+    <p class="loading-state"><span class="spinner" aria-hidden="true"></span> Yükleniyor…</p>
+  } @else if (records().length === 0) {
     <p class="empty-state">Henüz kayıt yok. "Yeni kayıt" ile başlayın.</p>
   } @else {
     <div class="table-wrap">
@@ -86,7 +88,7 @@
               <td>{{ turuLabel(record.turu) }}</td>
               <td>{{ usuluLabel(record.usulu) }}</td>
               <td>{{ usulDetayiLabel(record) }}</td>
-              <td>{{ record.alimTarihi }}</td>
+              <td>{{ tarihLabel(record.alimTarihi) }}</td>
               <td>
                 <span class="badge" [class.badge--done]="record.exportedAt">
                   {{ record.exportedAt ? 'Kaydedildi' : 'Bekliyor' }}
@@ -153,7 +155,7 @@
                   >
                   <span class="record-option-meta">
                     {{ turuLabel(record.turu) }} · {{ usuluLabel(record.usulu) }} ·
-                    {{ record.alimTarihi }}
+                    {{ tarihLabel(record.alimTarihi) }}
                   </span>
                 </label>
               </li>

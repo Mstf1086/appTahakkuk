@@ -14,6 +14,7 @@ describe('app routes', () => {
   };
 
   beforeEach(async () => {
+    localStorage.clear();
     await TestBed.configureTestingModule({
       providers: [provideRouter(routes), { provide: AuthService, useValue: authStub }],
     }).compileComponents();
@@ -106,5 +107,60 @@ describe('app routes', () => {
 
     const nav = document.querySelector('.desktop-nav');
     expect(nav?.textContent).not.toContain('Dosya');
+  });
+
+  it('hiktb modülü bilinmeyen DOSYA ID için dosya modülüne yönlendirir', async () => {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/modules/hiktb/DOS-999999/SOZ-000001');
+
+    const router = TestBed.inject(Router);
+    expect(router.url).toContain('/modules/dosya');
+  });
+
+  it('hiktb modülü mal işi kaydı için sözleşme modülüne yönlendirir', async () => {
+    const { DocumentsService } = await import('./features/modules/documents/documents.service');
+    const service = TestBed.inject(DocumentsService);
+    await service.add({
+      isinAdi: 'Kırtasiye alımı',
+      turu: 'mal',
+      usulu: 'diger',
+      alimTarihi: '2026-01-15',
+    });
+
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/modules/hiktb/DOS-000001/SOZ-000001');
+
+    const router = TestBed.inject(Router);
+    expect(router.url).toContain('/modules/sozlesme');
+  });
+
+  it('hizmet kaydının sözleşmesinden HİKTB modülü açılır', async () => {
+    const { DocumentsService } = await import('./features/modules/documents/documents.service');
+    const { ContractsService } = await import('./features/modules/contracts/contracts.service');
+    const documents = TestBed.inject(DocumentsService);
+    await documents.add({
+      isinAdi: 'Temizlik hizmeti',
+      turu: 'hizmet',
+      usulu: 'diger',
+      alimTarihi: '2026-01-15',
+    });
+    TestBed.inject(ContractsService).set([
+      {
+        id: 'c1',
+        contractId: 'SOZ-000001',
+        recordNumber: 'DOS-000001',
+        firmaAdi: 'ABC Hizmet Ltd.',
+        vergiNo: '1234567890',
+        tutar: '1.250,75',
+        sozlesmeTarihi: '2026-03-15',
+      },
+    ]);
+
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/modules/hiktb/DOS-000001/SOZ-000001');
+
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain(
+      'Hizmet İşleri Kabul Teklif Belgesi',
+    );
   });
 });

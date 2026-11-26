@@ -1,0 +1,311 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <h1>Hizmet İşleri Kabul Teklif Belgesi</h1>
+      <p class="subtitle">
+        KİK056.0/H standard formuna göre düzenlenir; belgeler Google Drive'daki "hizmet işleri
+        kabul teklif belgeleri" tablosuna otomatik yazılır.
+      </p>
+    </div>
+    @if (!user()) {
+      <p class="guest-note">
+        Belgeleri görüntülemek ve kaydetmek için
+        <a routerLink="/login" [queryParams]="{ returnUrl: '/modules/dosya' }">giriş yapın</a>.
+      </p>
+    }
+  </header>
+
+  @if (record(); as record) {
+    <section class="record-panel">
+      <div class="record-panel-head">
+        <span class="badge badge--drive">Dosya: {{ record.recordNumber }}</span>
+        <h2>{{ record.isinAdi }}</h2>
+      </div>
+      <dl class="record-meta">
+        <div>
+          <dt>DOSYA ID</dt>
+          <dd>{{ record.recordNumber }}</dd>
+        </div>
+        <div>
+          <dt>Türü</dt>
+          <dd>Hizmet</dd>
+        </div>
+        <div>
+          <dt>Alım tarihi</dt>
+          <dd>{{ tarih(record.alimTarihi) }}</dd>
+        </div>
+        @if (record.aciklama) {
+          <div>
+            <dt>Açıklama</dt>
+            <dd>{{ record.aciklama }}</dd>
+          </div>
+        }
+      </dl>
+    </section>
+  } @else {
+    <p class="empty-state">
+      Bu adres bir dosya kaydına işaret etmiyor. Dosya Modülü'nden bir kayıt için
+      "Sözleşme Aç" düğmesini kullanın.
+    </p>
+  }
+
+  @if (contract(); as currentContract) {
+    <section class="record-panel">
+      <div class="record-panel-head">
+        <span class="badge">Sözleşme: {{ currentContract.contractId }}</span>
+      </div>
+      <dl class="record-meta">
+        <div>
+          <dt>SÖZLEŞME ID</dt>
+          <dd>{{ currentContract.contractId }}</dd>
+        </div>
+        <div>
+          <dt>Firma adı</dt>
+          <dd>{{ currentContract.firmaAdi }}</dd>
+        </div>
+        <div>
+          <dt>Sözleşme tutarı</dt>
+          <dd>{{ formatTutarLabel(currentContract.tutar) }}</dd>
+        </div>
+        <div>
+          <dt>Sözleşme tarihi</dt>
+          <dd>{{ tarih(currentContract.sozlesmeTarihi) }}</dd>
+        </div>
+      </dl>
+    </section>
+  } @else {
+    <p class="empty-state">
+      Bu adres bir sözleşmeye işaret etmiyor. Sözleşme Modülü'nden bir sözleşme için
+      "Belge Aç" düğmesini kullanın.
+    </p>
+  }
+
+  @if (drive.error(); as driveError) {
+    <p class="form-error">{{ driveError }}</p>
+  } @else if (saveError(); as saveErrorText) {
+    <p class="form-error">{{ saveErrorText }}</p>
+  } @else if (saveMessage(); as saveMessageText) {
+    <p class="form-success">{{ saveMessageText }}</p>
+  } @else {
+    <p class="form-status form-status--idle">Bilgi mesajı burada görünür.</p>
+  }
+
+  @if (user() && contract()) {
+    <div class="menu-bar">
+      <button
+        type="button"
+        class="action action--primary"
+        (click)="openNewBelge()"
+        [disabled]="loading()"
+      >
+        Yeni belge
+      </button>
+      @if (!drive.isLinked() || !drive.hasSessionToken()) {
+        <button type="button" class="action" (click)="loadFromDrive()" [disabled]="loading()">
+          Google Drive'a bağlan
+        </button>
+      }
+    </div>
+
+    @if (loading()) {
+      <p class="loading-state"><span class="spinner" aria-hidden="true"></span> Yükleniyor…</p>
+    } @else if (belgeler().length === 0) {
+      <p class="empty-state">Bu sözleşmeye ait belge yok. "Yeni belge" ile ekleyin.</p>
+    } @else {
+      <div class="table-wrap">
+        <table class="records">
+          <thead>
+            <tr>
+              <th scope="col">BELGE ID</th>
+              <th scope="col">DOSYA ID</th>
+              <th scope="col">SÖZLEŞME ID</th>
+              <th scope="col">Yüklenici</th>
+              <th scope="col">Sözleşme bedeli</th>
+              <th scope="col">İşin bitirildiği tarih</th>
+              <th scope="col">İşlem</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (belge of belgeler(); track belge.id) {
+              <tr>
+                <td>{{ belge.belgeId }}</td>
+                <td>{{ belge.recordNumber }}</td>
+                <td>{{ belge.contractId }}</td>
+                <td>{{ belge.yukleniciAdi }}</td>
+                <td>{{ formatTutarLabel(belge.sozlesmeBedeli) }}</td>
+                <td>{{ tarih(belge.isinBitirildigiTarih) }}</td>
+                <td>
+                  <button
+                    type="button"
+                    class="action action--small"
+                    (click)="openDeleteModal(belge.id)"
+                  >
+                    Sil
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+</section>
+
+@if (modal() !== 'closed' && contract()) {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div
+      class="modal"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-label]="modal() === 'form' ? 'Yeni belge' : 'Belgeyi sil'"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="modal-header">
+        <h2>{{ modal() === 'form' ? 'Yeni belge' : 'Belgeyi sil' }}</h2>
+        <button type="button" class="modal-close" (click)="closeModal()" aria-label="Kapat">
+          &times;
+        </button>
+      </header>
+
+      @if (modal() === 'form') {
+        <form class="modal-body" [formGroup]="form" novalidate>
+          <label for="yukleniciAdi">Yüklenicinin adı/ticari unvanı</label>
+          <input id="yukleniciAdi" type="text" formControlName="yukleniciAdi" autocomplete="off" />
+          @if (formErrors()['yukleniciAdi']) {
+            <p class="field-error">{{ formErrors()['yukleniciAdi'] }}</p>
+          }
+
+          <div class="form-row">
+            <div>
+              <label for="sozlesmeTarihi">Sözleşme tarihi</label>
+              <input id="sozlesmeTarihi" type="date" formControlName="sozlesmeTarihi" />
+              @if (formErrors()['sozlesmeTarihi']) {
+                <p class="field-error">{{ formErrors()['sozlesmeTarihi'] }}</p>
+              }
+            </div>
+            <div>
+              <label for="sozlesmeBedeli">Sözleşme bedeli</label>
+              <input
+                id="sozlesmeBedeli"
+                type="text"
+                inputmode="decimal"
+                placeholder="555.555,00"
+                formControlName="sozlesmeBedeli"
+                autocomplete="off"
+              />
+              @if (formErrors()['sozlesmeBedeli']) {
+                <p class="field-error">{{ formErrors()['sozlesmeBedeli'] }}</p>
+              }
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div>
+              <label for="isinSuresi">İşin süresi (takvim günü)</label>
+              <input
+                id="isinSuresi"
+                type="text"
+                inputmode="numeric"
+                placeholder="Örn. 120"
+                formControlName="isinSuresi"
+                autocomplete="off"
+              />
+              @if (formErrors()['isinSuresi']) {
+                <p class="field-error">{{ formErrors()['isinSuresi'] }}</p>
+              }
+            </div>
+            <div>
+              <label for="sozlesmeBitisTarihi">Bitirilmesi gereken tarih</label>
+              <input id="sozlesmeBitisTarihi" type="date" formControlName="sozlesmeBitisTarihi" />
+              @if (formErrors()['sozlesmeBitisTarihi']) {
+                <p class="field-error">{{ formErrors()['sozlesmeBitisTarihi'] }}</p>
+              }
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div>
+              <label for="sureUzatlari">Varsa süre uzatımları (isteğe bağlı)</label>
+              <input
+                id="sureUzatlari"
+                type="text"
+                placeholder="Örn. 30 gün"
+                formControlName="sureUzatlari"
+                autocomplete="off"
+              />
+            </div>
+            <div>
+              <label for="uzatimliBitisTarihi">Uzatım dahil bitiş tarihi (isteğe bağlı)</label>
+              <input id="uzatimliBitisTarihi" type="date" formControlName="uzatimliBitisTarihi" />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div>
+              <label for="isinBitirildigiTarih">İşin bitirildiği tarih</label>
+              <input id="isinBitirildigiTarih" type="date" formControlName="isinBitirildigiTarih" />
+              @if (formErrors()['isinBitirildigiTarih']) {
+                <p class="field-error">{{ formErrors()['isinBitirildigiTarih'] }}</p>
+              }
+            </div>
+            <div>
+              <label for="onIncelemeTarihi">Ön inceleme tarihi</label>
+              <input id="onIncelemeTarihi" type="date" formControlName="onIncelemeTarihi" />
+              @if (formErrors()['onIncelemeTarihi']) {
+                <p class="field-error">{{ formErrors()['onIncelemeTarihi'] }}</p>
+              }
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div>
+              <label for="talepTarihi">Dilekçe tarihi (isteğe bağlı)</label>
+              <input id="talepTarihi" type="date" formControlName="talepTarihi" />
+            </div>
+            <div>
+              <label for="talimatVeren">Talimat veren (isteğe bağlı)</label>
+              <input
+                id="talimatVeren"
+                type="text"
+                formControlName="talimatVeren"
+                autocomplete="off"
+              />
+            </div>
+          </div>
+
+          <label for="gununTarihi">Tarih (isteğe bağlı)</label>
+          <input id="gununTarihi" type="date" formControlName="gununTarihi" />
+
+          <label for="gorevliBilgileri">Görevli veya görevlilerin adı, soyadı ve imzaları</label>
+          <textarea id="gorevliBilgileri" rows="3" formControlName="gorevliBilgileri"></textarea>
+          @if (formErrors()['gorevliBilgileri']) {
+            <p class="field-error">{{ formErrors()['gorevliBilgileri'] }}</p>
+          }
+
+          <label for="gorevUnvanlari">Görev ünvanları</label>
+          <textarea id="gorevUnvanlari" rows="2" formControlName="gorevUnvanlari"></textarea>
+          @if (formErrors()['gorevUnvanlari']) {
+            <p class="field-error">{{ formErrors()['gorevUnvanlari'] }}</p>
+          }
+        </form>
+        <footer class="modal-footer">
+          <button type="button" class="action" (click)="closeModal()">İptal</button>
+          <button type="button" class="action action--primary" (click)="submitForm()">
+            Kaydet
+          </button>
+        </footer>
+      } @else {
+        <div class="modal-body">
+          <p class="modal-hint">Seçili belge kalıcı olarak silinecek. Onaylıyor musunuz?</p>
+        </div>
+        <footer class="modal-footer">
+          <button type="button" class="action" (click)="closeModal()">İptal</button>
+          <button type="button" class="action action--primary" (click)="confirmDelete()">
+            Seçili belgeyi sil
+          </button>
+        </footer>
+      }
+    </div>
+  </div>
+}

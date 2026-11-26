@@ -104,6 +104,15 @@ input:focus {
   font-size: 0.8rem;
 }
 
+/* Hata mesajı olsa da olmasa da her alanın altında aynı yükseklikte sabit yuva tutulur;
+   böylece hata çıkınca ya da kaybolunca sayfa kaymaz. */
+.field-error-slot {
+  min-height: 1.55rem;
+  margin: -0.6rem 0 0.25rem;
+  color: #b91c1c;
+  font-size: 0.8rem;
+}
+
 .reset {
   align-self: flex-start;
   padding: 0.6rem 1rem;

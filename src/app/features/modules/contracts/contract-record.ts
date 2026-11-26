@@ -87,7 +87,7 @@ export function formatTutar(value: number): string {
 export function tutarLabel(value: string): string {
   const parsed = parseTutar(value);
   const text = parsed === null ? value : formatTutar(parsed);
-  return `${text} ₺`;
+  return text;
 }
 
 export function contractId(value: string): string {

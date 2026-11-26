@@ -19,9 +19,9 @@ describe('StampTaxComponent', () => {
   it('KDV hariç fatura bedeli üzerinden damga vergisi kesintisi hesaplar', async () => {
     const fixture = TestBed.createComponent(StampTaxComponent);
     fixture.componentInstance.form.setValue({
-      amountExcludingVat: 10000,
-      vatAmount: 2000,
-      withholdingDeduction: 9.48,
+      amountExcludingVat: '10.000,00',
+      vatAmount: '2.000,00',
+      withholdingDeduction: '9,48',
     });
     await fixture.whenStable();
     fixture.detectChanges();
@@ -32,9 +32,9 @@ describe('StampTaxComponent', () => {
   it('KDV dahil fatura bedelini KDV hariç bedel ve KDV bedelinden hesaplar', async () => {
     const fixture = TestBed.createComponent(StampTaxComponent);
     fixture.componentInstance.form.setValue({
-      amountExcludingVat: 10000,
-      vatAmount: 2000,
-      withholdingDeduction: 0,
+      amountExcludingVat: '10.000,00',
+      vatAmount: '2.000,00',
+      withholdingDeduction: '0',
     });
     await fixture.whenStable();
     fixture.detectChanges();
@@ -45,9 +45,9 @@ describe('StampTaxComponent', () => {
   it('ödenecek tutarı KDV dahil bedelden kesintileri düşerek hesaplar', async () => {
     const fixture = TestBed.createComponent(StampTaxComponent);
     fixture.componentInstance.form.setValue({
-      amountExcludingVat: 10000,
-      vatAmount: 2000,
-      withholdingDeduction: 9.48,
+      amountExcludingVat: '10.000,00',
+      vatAmount: '2.000,00',
+      withholdingDeduction: '9,48',
     });
     await fixture.whenStable();
     fixture.detectChanges();
@@ -73,18 +73,18 @@ describe('StampTaxComponent', () => {
     ]);
   });
 
-  it('tutarları Türkçe biçimde gösterir', () => {
+  it('tutarları ₺ simgesiz 555.555,00 biçiminde gösterir', () => {
     const fixture = TestBed.createComponent(StampTaxComponent);
 
-    expect(fixture.componentInstance.formatCurrency(1000)).toBe('₺1.000,00');
+    expect(fixture.componentInstance.formatCurrency(1000)).toBe('1.000,00');
   });
 
   it('formu temizlediğinde tutarları sıfırlar', async () => {
     const fixture = TestBed.createComponent(StampTaxComponent);
     fixture.componentInstance.form.setValue({
-      amountExcludingVat: 5000,
-      vatAmount: 1000,
-      withholdingDeduction: 10,
+      amountExcludingVat: '5.000,00',
+      vatAmount: '1.000,00',
+      withholdingDeduction: '10',
     });
     await fixture.whenStable();
 
