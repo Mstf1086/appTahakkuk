@@ -2,17 +2,9 @@ import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { environment } from '../../environments/environment';
 import { AuthService } from './auth.service';
 import { ErrorLogger } from './error-logger';
+import { DriveLinkInfo, UserProfileService } from './user-profile.service';
 
 export type DriveLinkStatus = 'disconnected' | 'connecting' | 'linked' | 'error';
-
-export interface DriveLinkInfo {
-  uid: string;
-  email: string;
-  folderName: string;
-  folderId: string;
-  folderUrl: string;
-  connectedAt: string;
-}
 
 const STORAGE_KEY = 'tahakkuk.driveLink';
 const FOLDER_NAME = 'tahakkuk.web.app';
@@ -77,12 +69,16 @@ export class GoogleDriveService {
   );
   readonly hasSessionToken = computed(() => this.accessTokenSignal() !== null);
 
-  constructor(auth: AuthService, private readonly logger: ErrorLogger) {
+  constructor(
+    auth: AuthService,
+    private readonly profiles: UserProfileService,
+    private readonly logger: ErrorLogger,
+  ) {
     this.auth = auth;
     void auth.waitForAuthState().then(() => this.restore());
-    // Oturum kapandığında bellek içi token düşürülür; bağlantı bilgisi (localStorage)
-    // bilinçli olarak korunur: kullanıcı yeniden giriş yaptığında bağlantı yeniden
-    // kurulmadan kaldığı yerden devam edebilir (connect() olmadan).
+    // Oturum kapandığında bellek içi token düşürülür; bağlantı bilgisi (Firestore +
+    // localStorage) bilinçli olarak korunur: kullanıcı yeniden giriş yaptığında
+    // bağlantı yeniden kurulmadan kaldığı yerden devam edebilir (connect() olmadan).
     effect(() => {
       if (!this.auth.user()) {
         this.accessTokenSignal.set(null);
@@ -134,9 +130,10 @@ export class GoogleDriveService {
 
       this.infoSignal.set(info);
       this.statusSignal.set('linked');
-      // Bağlantı bilgisi oturum boyunca (sekmeler arası ve sayfa yenilemede) açık kalsın diye
-      // localStorage'da tutulur; çıkışta AuthService tarafından silinir. Token saklanmaz.
+      // Bağlantı metadata'sı Firestore'da kullanıcı belgesine de yazılır; localStorage
+      // aynı tarayıcıda hızlı geri yükleme için tutulur. Erişim token'ı hiçbir yere yazılmaz.
       localStorage.setItem(STORAGE_KEY, JSON.stringify(info));
+      void this.profiles.setDriveLink(info);
     } catch (error) {
       this.logger.error('Drive bağlantısı kurulamadı', error);
       this.statusSignal.set('error');
@@ -147,30 +144,63 @@ export class GoogleDriveService {
   }
 
   disconnect(): void {
+    const uid = this.auth.user()?.uid ?? this.infoSignal()?.uid;
     this.accessTokenSignal.set(null);
     localStorage.removeItem(STORAGE_KEY);
     this.infoSignal.set(null);
     this.errorSignal.set('');
     this.statusSignal.set('disconnected');
+    if (uid) {
+      void this.profiles.clearDriveLink(uid);
+    }
   }
 
-  private restore(): void {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
+  private async restore(): Promise<void> {
+    const user = this.auth.user();
+    if (!user) {
       return;
     }
+    await this.loadLink(user.uid);
+  }
+
+  // Firestore önceliklidir: aynı kullanıcı başka bir cihazdan giriş yaptığında da
+  // bağlantı kaydı bulunur. Eski localStorage kaydı bulunursa Firestore'a taşınır.
+  private async loadLink(uid: string): Promise<DriveLinkInfo | null> {
+    let stored: DriveLinkInfo | null = null;
     try {
-      const info = JSON.parse(raw) as DriveLinkInfo;
-      if (info.uid && this.auth.user()?.uid === info.uid) {
-        this.infoSignal.set(info);
-        this.statusSignal.set('linked');
-      } else {
-        localStorage.removeItem(STORAGE_KEY);
-      }
+      stored = await this.profiles.getDriveLink(uid);
+    } catch (error) {
+      this.logger.warn('Drive bağlantısı Firestore’dan okunamadı', error, { uid });
+    }
+    if (stored && stored.uid === uid && stored.folderId) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
+      this.infoSignal.set(stored);
+      this.statusSignal.set('linked');
+      return stored;
+    }
+
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) {
+      return null;
+    }
+    let info: DriveLinkInfo;
+    try {
+      info = JSON.parse(raw) as DriveLinkInfo;
     } catch (error) {
       this.logger.warn('Drive bağlantı bilgisi bozuk, temizlendi', error);
       localStorage.removeItem(STORAGE_KEY);
+      return null;
     }
+    if (info.uid !== uid || !info.folderId) {
+      localStorage.removeItem(STORAGE_KEY);
+      return null;
+    }
+    this.infoSignal.set(info);
+    this.statusSignal.set('linked');
+    if (!stored) {
+      void this.profiles.setDriveLink(info);
+    }
+    return info;
   }
 
   // Oturum açıldığında çağrılır: bağlantı kaydı varsa izni sessizce yeniler (her seferinde
@@ -184,32 +214,13 @@ export class GoogleDriveService {
     if (this.auth.user()?.uid !== user.uid) {
       return;
     }
-    if (this.restoreStoredLink(user.uid)) {
+    if (await this.loadLink(user.uid)) {
       // Kayıt var: yalnızca bellek içi token'ı sessizce yenilemeyi dener.
       if (await this.silentConnect()) {
         return;
       }
     }
     await this.connect();
-  }
-
-  private restoreStoredLink(uid: string): boolean {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      return false;
-    }
-    try {
-      const info = JSON.parse(raw) as DriveLinkInfo;
-      if (info.uid === uid && info.folderId) {
-        this.infoSignal.set(info);
-        this.statusSignal.set('linked');
-        return true;
-      }
-    } catch (error) {
-      this.logger.warn('Drive bağlantı bilgisi bozuk, temizlendi', error);
-      localStorage.removeItem(STORAGE_KEY);
-    }
-    return false;
   }
 
   // Sayfa yenilemeden sonra bellek içi token kaybolduğunda, kullanıcıya bir şey

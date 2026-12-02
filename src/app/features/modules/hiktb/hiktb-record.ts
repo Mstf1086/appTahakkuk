@@ -216,6 +216,19 @@ export function addHiktb(
   return { records: sortHiktb([...existing, record]), record };
 }
 
+export function updateHiktb(
+  existing: HiktbRecord[],
+  id: string,
+  input: Omit<HiktbRecord, 'id' | 'belgeId' | 'kaydedilmeTarihi'>,
+): { records: HiktbRecord[]; record: HiktbRecord } | null {
+  const current = existing.find((record) => record.id === id);
+  if (!current) {
+    return null;
+  }
+  const updated: HiktbRecord = { ...current, ...input };
+  return { records: sortHiktb(existing.map((record) => (record.id === id ? updated : record))), record: updated };
+}
+
 export function deleteHiktb(
   existing: HiktbRecord[],
   id: string,

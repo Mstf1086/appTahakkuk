@@ -227,10 +227,93 @@ describe('HiktbComponent', () => {
     expect(driveStub.writeSheet).not.toHaveBeenCalled();
   });
 
+  it('belge göster belgeyi KİK056.0/H formunda pencerede açar ve yazdırma çalışır', async () => {
+    driveStub.loadSheetRows.mockResolvedValue([loadedRow]);
+    const fixture = await createFixture();
+    const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {});
+
+    clickButton(fixture, 'Belge göster');
+    fixture.detectChanges();
+
+    const doc = fixture.nativeElement.querySelector('.belge-doc') as HTMLElement;
+    expect(doc).toBeTruthy();
+    // Resmî formda başlık "(1)" üst simgesiyle başlar; alanlar numaralandırılmaz.
+    expect(doc.textContent).toContain('HİZMET İŞLERİ KABUL TEKLİF BELGESİ(1)');
+    expect(doc.querySelector('.belge-doc__mark')?.textContent).toBe('(1)');
+    expect(doc.textContent).toContain('HIKTB-000001');
+    expect(doc.textContent).toContain('SOZ-000001');
+    expect(doc.textContent).toContain('İşin adı:');
+    expect(doc.textContent).toContain('Temizlik hizmeti');
+    expect(doc.textContent).toContain('Varsa süre uzatımları:');
+    expect(doc.textContent).toContain('Süre uzatımı dahil işin bitirilmesi gereken tarih:');
+    expect(doc.textContent).toContain('İşin bitirildiği tarih:');
+    expect(doc.textContent).toContain('28.04.2026');
+    expect(doc.textContent).toContain('45');
+    // Alan kutusu resmî form gibi etiket/değer satırlarından oluşur; değer etiketin hizasında başlar.
+    const fieldRows = Array.from(doc.querySelectorAll('.belge-doc__fields tr')) as HTMLTableRowElement[];
+    expect(fieldRows.length).toBe(9);
+    expect(fieldRows[0].querySelector('th')?.textContent?.trim()).toBe('İşin adı:');
+    expect(fieldRows[0].querySelector('td')?.textContent?.trim()).toBe('Temizlik hizmeti');
+    const sonUzatimSatiri = fieldRows[6].querySelector('td') as HTMLTableCellElement;
+    expect(sonUzatimSatiri.textContent?.trim()).toBe('');
+    // Bildirim cümlesi formdaki metni ve ön inceleme tarihini içerir
+    expect(doc.textContent).toContain(
+      'Temizlik hizmeti işinin bitirildiğine ilişkin yüklenici ABC Hizmet Ltd.',
+    );
+    expect(doc.textContent).toContain('10.05.2026');
+    expect(doc.textContent).toContain('tarihinde tarafımızdan/tarafımdan yapılmış');
+    expect(doc.textContent).toContain('Gereğinin yapılmasını arz ederim/ederiz.');
+    expect(doc.textContent).toContain('Adı Soyadı ve İmzaları');
+    expect(doc.textContent).toContain('Ali Veli');
+    expect(doc.textContent).toContain('Kontrol Görevlisi');
+    expect(doc.textContent).toContain('Standart Form KİK056.0/H');
+    // Yazdır düğmesi belge penceresinin içindedir
+    expect(
+      (fixture.nativeElement.querySelector('.modal-footer') as HTMLElement).textContent,
+    ).toContain('Yazdır');
+
+    clickButton(fixture, 'Yazdır');
+    expect(printSpy).toHaveBeenCalledTimes(1);
+    printSpy.mockRestore();
+  });
+
+  it('düzenle belgeyi günceller ve tabloya yazar', async () => {
+    driveStub.loadSheetRows.mockResolvedValue([loadedRow]);
+    const fixture = await createFixture();
+    driveStub.writeSheet.mockClear();
+
+    clickButton(fixture, 'Belge göster');
+    fixture.detectChanges();
+    clickButton(fixture, 'Düzenle');
+    fixture.detectChanges();
+    // Form seçili belgenin değerleriyle açılır
+    expect((fixture.nativeElement.querySelector('#gorevliBilgileri') as HTMLTextAreaElement).value).toBe(
+      'Ali Veli',
+    );
+
+    setValue(fixture, '#gorevliBilgileri', 'Ayşe Yılmaz');
+    clickButton(fixture, 'Kaydet');
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Belge güncellendi');
+    expect(driveStub.writeSheet).toHaveBeenCalledTimes(1);
+
+    // Güncellenen belge yeniden açıldığında yeni değer görünür
+    clickButton(fixture, 'Belge göster');
+    fixture.detectChanges();
+    expect((fixture.nativeElement.querySelector('.belge-doc') as HTMLElement).textContent).toContain(
+      'Ayşe Yılmaz',
+    );
+  });
+
   it('silme onayı belgeyi tablodan kaldırır', async () => {
     driveStub.loadSheetRows.mockResolvedValue([loadedRow]);
     const fixture = await createFixture();
     driveStub.writeSheet.mockClear();
+
+    clickButton(fixture, 'Belge göster');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.belge-doc')).toBeTruthy();
 
     clickButton(fixture, 'Sil');
     fixture.detectChanges();
@@ -239,6 +322,7 @@ describe('HiktbComponent', () => {
 
     expect(fixture.nativeElement.textContent).toContain('Belge silindi');
     expect(fixture.nativeElement.textContent).toContain('Bu sözleşmeye ait belge yok');
+    expect(fixture.nativeElement.querySelector('.belge-doc')).toBeNull();
     expect(driveStub.writeSheet).toHaveBeenCalledTimes(1);
   });
 
@@ -247,11 +331,14 @@ describe('HiktbComponent', () => {
     const fixture = TestBed.createComponent(HiktbComponent);
     fixture.detectChanges();
 
-    expect(
-      (Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[]).some(
-        (button) => button.textContent?.includes('Yeni belge'),
-      ),
-    ).toBe(false);
+    const buttonTexts = (
+      Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[]
+    ).map((button) => button.textContent?.trim());
+    expect(buttonTexts).not.toContain('Yeni belge');
+    expect(buttonTexts).not.toContain('Belge göster');
+    expect(buttonTexts).not.toContain('Düzenle');
+    expect(buttonTexts).not.toContain('Sil');
+    expect(buttonTexts).not.toContain('Yazdır');
     authStub.user.set({ uid: 'u1', email: 'a@b.com' });
   });
 });

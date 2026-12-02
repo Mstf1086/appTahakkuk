@@ -7,6 +7,58 @@ sürümler [Semantic Versioning](https://semver.org/lang/tr/) kurallarına uyar.
 son bileşeni bir artırılır (`0.0.1` → `0.0.2`); `0.0` (major.minor) kısmı yalnızca proje sahibi
 istediğinde değiştirilir.
 
+## [0.0.31] - 2026-11-27
+
+### Eklenen
+
+- **Firestore kullanıcı profilleri**: her girişte (e-posta/şifre, Google veya oturum geri
+  yükleme) kullanıcı `kullanıcılar/{uid}` belgesine kaydedilir; e-posta, görünen ad, giriş
+  sağlayıcıları ve son giriş zamanı güncellenir, ilk oluşturma zamanı korunur. Profildeki ad
+  değişikliği de Firestore'a işlenir. Firestore hataları girişi engellemez, konsola kaydedilir.
+- **Drive bağlantısı artık cihazlar arası**: bağlantı metadata'sı (e-posta, klasör kimliği,
+  bağlantı tarihi; token değil) kullanıcı belgesindeki `driveLink` alanına yazılır. Yeni
+  cihazda giriş yapıldığında kayıt Firestore'dan okunur ve izin sessizce yenilenir; eski
+  `localStorage` kaydı Firestore'a taşınır. **Bağlantıyı kaldır** hem yerel kaydı hem Firestore
+  alanını siler. Erişim token'ı yalnızca bellekte kalır; Google oturumu/izni olmayan yeni
+  tarayıcılarda onay penceresi gerekebilir.
+- **Firestore güvenlik kuralları**: `firestore.rules` dosyası eklendi ve `firebase.json` içinde
+  tanımlandı; yalnızca giriş yapmış kullanıcı kendi belgesini okuyup yazabilir.
+
+## [0.0.30] - 2026-11-27
+
+### Değiştirilen
+
+- **HİKTB "Belge göster" artık pencerede açılıyor**: belge listesindeki "Belge göster" düğmesi
+  belgeyi ayrı pencerede, `docs/HİZMET İŞLERİ KABUL TEKLİF BELGESİ.doc` (Standart Form
+  KİK056.0/H) düzenine uygun gösterir — kutu içinde numaralı (1)-(9) alanlar, formdaki bildirim
+  cümlesi (boş alanlar noktalı çizgiyle), "Gereğinin yapılmasını arz ederim/ederiz.", tarih
+  satırı, görevli/imza bölümü, (1) dipnotu ve "Standart Form KİK056.0/H" alt bilgisi.
+  **"Yazdır"** düğmesi de bu pencerenin içine taşındı ve yalnızca açık belgeyi yazdırır (üst
+  menü, kenar çubuk, alt bilgi ve sayfanın geri kalanı yazdırmaya dahil edilmez). Düzenle/Sil
+  düğmeleri "Yeni belge" ile aynı çubukta kalmaya devam eder.
+
+## [0.0.29] - 2026-11-27
+
+### Eklenen
+
+- **HİKTB modülünde belge görüntüleme ve yazdırma**: belge listesindeki her satırda
+  **"Belge göster"** düğmesi bulunur; belge açıldığında KİK056.0/H formundaki tüm alanların
+  (DOSYA ID, SÖZLEŞME ID, işin adı, yüklenici, sözleşme tarihi/bedeli, işin süresi, bitirilme
+  tarihleri, süre uzatımları, ön inceleme tarihi, dilekçe tarihi, talimat veren, günün tarihi,
+  görevli bilgileri ve unvanları) yer aldığı belge görünümü gösterilir. **"Yazdır"** düğmesi
+  yalnızca açık belgeyi yazdırır; üst menü, kenar çubuk, alt bilgi ve sayfanın geri kalanı
+  yazdırmaya dahil edilmez.
+- **HİKTB belge düzenleme**: açık belge, form alanlarıyla düzenlenip kaydedilebilir; güncelleme
+  Drive'daki "hizmet işleri kabul teklif belgeleri" tablosuna baştan yazılır.
+
+### Değiştirilen
+
+- **HİKTB modülünde işlem düğmeleri**: **Düzenle** ve **Sil** düğmeleri tablo satırından
+  çıkarılıp **"Yeni belge"** düğmesinin bulunduğu düğme çubuğuna taşındı; bu düğmeler (ve
+  **Yazdır**) "Belge göster" ile açılan belge üzerinde çalışır, açık belge yoksa devre
+  dışıdır. Listede açık olan satır vurgulanır ve yeni belge eklendikten sonra belge görünümü
+  kendiliğinden açılır.
+
 ## [0.0.28] - 2026-11-26
 
 ### Eklenen
@@ -254,6 +306,38 @@ istediğinde değiştirilir.
   `SeoService.setPage()` çağrısına sahip. OAuth consent screen doğrulamasında istenen herkese
   açık adresler artık `https://tahakkuk.web.app/policy` ve `https://tahakkuk.web.app/terms`
   olarak uygulama içinde yayınlanıyor.
+
+## [0.0.32] - 2026-12-01
+
+### Değiştirilen
+
+- **HİKTB belgesi artık resmî KİK056.0/H formunun birebir düzeninde yazdırılıyor**: "Belge
+  göster" penceresindeki alan etiketlerinden resmî belgede bulunmayan `(1)-(9)` numaralandırma
+  kaldırıldı; alanlar belgedeki adlarıyla ve sırasıyla (`İşin adı:` … `İşin bitirildiği tarih:`)
+  gösteriliyor. Başlık `HİZMET İŞLERİ KABUL TEKLİF BELGESİ(1)` olarak basılıyor — `(1)` üst
+  simge ve yalnızca dipnot göstergesi. İmza bölümü resmî metne çevrildi ("Görevli veya
+  görevlilerin;" başlığı, `Adı Soyadı ve İmzaları :` ve `Görev ünvanları :` etiketleri değerler
+  alt satırda), tarih satırı `Tarih :` biçimine çekildi, Belge/Dosya/Sözleşme numaraları tek
+  satırda `Belge No — Dosya No — Sözleşme No` olarak veriliyor.
+
+### Eklenen
+
+- **Yazdırma için A4 rapor stilleri** (`src/styles.css`): `@page { size: A4 portrait; margin:
+  18mm 16mm }`, yazdırmada siyah metin ve çizgiler, 12 pt gövde / 13 pt başlık / 9 pt dipnot ve
+  alt bilgi, alan kutusu ile imza bölümünde `break-inside: avoid` — belge tek sayfada, resmî
+  form görünümünde çıkar.
+
+## [0.0.33] - 2026-12-01
+
+### Değiştirilen
+
+- **HİKTB yazdırma çıktısı resmî forma sadakatle güncellendi**: alan kutusu `dl` yerine resmî
+  belgedeki gibi iki sütunlu `table.belge-doc__fields` etiket/değer tablosuna dönüştü — etiket
+  solda, değer etiketin hizasında (sağa yaslı değerler kaldırıldı). Yazdırmada `break-inside:
+  avoid` artık tüm kutuya değil satır bazında uygulanır, böylece uzun alan adlarında belge sayfa
+  sonunda düzgün bölünür ve her satır tam çizgili kalır. Boş isteğe bağlı alanlar (ör. süre
+  uzatımları) artık uydurma noktalı çizgi yerine resmî form gibi boş bırakılır; noktalı çizgi
+  yalnızca bildirim cümlesinde ve `Tarih :` satırında kullanılır.
 
 ## [Güncellenmemiş]
 

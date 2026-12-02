@@ -10,6 +10,7 @@ import {
   parseBelgeId,
   sortHiktb,
   toHiktbSheetRow,
+  updateHiktb,
   validateHiktbInput,
   HiktbRecord,
 } from './hiktb-record';
@@ -137,6 +138,20 @@ describe('hiktb-record', () => {
 
   it('zorunlu alanları boş satırı atlar', () => {
     expect(fromHiktbSheetRow(['HIKTB-000001', 'DOS-000001'])).toBeNull();
+  });
+
+  it('güncelleme belge alanlarını değiştirir, kimliği korur', () => {
+    const { records, record } = addHiktb([], baseInput);
+    const updated = updateHiktb(records, record.id, {
+      ...baseInput,
+      gorevliBilgileri: 'Ayşe Yılmaz',
+    });
+    expect(updated).not.toBeNull();
+    expect(updated?.record.id).toBe(record.id);
+    expect(updated?.record.belgeId).toBe('HIKTB-000001');
+    expect(updated?.record.gorevliBilgileri).toBe('Ayşe Yılmaz');
+    expect(updated?.records).toHaveLength(1);
+    expect(updateHiktb(records, 'yok', baseInput)).toBeNull();
   });
 
   it('silme kimliği yoksa değişiklik yapmaz', () => {

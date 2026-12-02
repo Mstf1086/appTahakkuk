@@ -45,3 +45,115 @@ body {
     transform: rotate(360deg);
   }
 }
+
+/* HİKTB belge tipografisinin uygulama kabuğuna ortak olan parçaları (başlık kalınlığı,
+   dipnot üst simgesi, imza bölümü değerleri) — bileşen stil bütçesini aşmamak için burada. */
+body:has(.belge-doc) .belge-doc__title {
+  font-weight: 700;
+}
+
+.belge-doc__mark {
+  font-size: 0.7em;
+}
+
+.belge-doc__sign-value {
+  padding-left: 1.5rem;
+  font-weight: 600;
+  white-space: pre-line;
+}
+
+/* Yazdırma: HİKTB modülünde "Belge göster" penceresindeki belge yazdırılır;
+   uygulama kabuğu (üst menü, kenar çubuk, alt bilgi), sayfanın geri kalanı ve
+   pencerenin düğmeleri yazdırmaya dahil edilmez. Belge penceresi açık değilken
+   sayfa normal yazdırılır. */
+@page {
+  size: A4 portrait;
+  margin: 18mm 16mm;
+}
+
+@media print {
+  body:has(.belge-doc) .shell > *:not(.content),
+  body:has(.belge-doc) .page > *:not(.modal-backdrop) {
+    display: none !important;
+  }
+
+  body:has(.belge-doc) .modal-backdrop {
+    position: static;
+    display: block;
+    padding: 0;
+    background: none;
+  }
+
+  body:has(.belge-doc) .modal {
+    width: 100%;
+    max-width: none;
+    max-height: none;
+    overflow: visible;
+    box-shadow: none;
+  }
+
+  body:has(.belge-doc) .modal-header,
+  body:has(.belge-doc) .modal-footer {
+    display: none !important;
+  }
+
+  body:has(.belge-doc) .modal-body {
+    padding: 0;
+    overflow: visible;
+  }
+
+  /* Resmî KİK056.0/H belgesi yazdırırken: ekran renkleri yerine siyah,
+     punto 12pt'ye yakın, alan kutusu boş sayfada bölünmez. */
+  body:has(.belge-doc) {
+    background: #ffffff;
+    color: #000000;
+    font-size: 12pt;
+  }
+
+  body:has(.belge-doc) .belge-doc {
+    color: #000000;
+    font-size: 12pt;
+    line-height: 1.5;
+    gap: 5mm;
+  }
+
+  body:has(.belge-doc) .belge-doc__title {
+    font-size: 13pt;
+    font-weight: 700;
+  }
+
+  body:has(.belge-doc) .belge-doc__ids,
+  body:has(.belge-doc) .belge-doc__footnote,
+  body:has(.belge-doc) .belge-doc__form {
+    color: #000000;
+    font-size: 9pt;
+  }
+
+  body:has(.belge-doc) .belge-doc__fields {
+    border-color: #000000;
+  }
+
+  /* Resmî form satırları sayfa sonunda bölünmez; alan kutusu her satırda tam çizgili kalır. */
+  body:has(.belge-doc) .belge-doc__fields tr {
+    break-inside: avoid;
+  }
+
+  body:has(.belge-doc) .belge-doc__fields th,
+  body:has(.belge-doc) .belge-doc__fields td {
+    padding: 1.5mm 3mm;
+    color: #000000;
+  }
+
+  body:has(.belge-doc) .belge-doc__fields tr + tr th,
+  body:has(.belge-doc) .belge-doc__fields tr + tr td {
+    border-top-color: #000000;
+  }
+
+  body:has(.belge-doc) .belge-doc__sign {
+    break-inside: avoid;
+  }
+
+  body:has(.belge-doc) .belge-doc__form:first-of-type {
+    border-top-color: #000000;
+  }
+}

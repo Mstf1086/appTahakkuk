@@ -22,10 +22,11 @@ import {
   loadHiktb,
   sortHiktb,
   toHiktbSheetRow,
+  updateHiktb,
   validateHiktbInput,
 } from './hiktb-record';
 
-type ModalMode = 'closed' | 'form' | 'delete';
+type ModalMode = 'closed' | 'belge' | 'form' | 'delete';
 
 @Component({
   selector: 'app-hiktb',
@@ -95,6 +96,27 @@ export class HiktbComponent {
     listHiktbForContract(this.allBelgeler(), this.recordNumber(), this.contractId()),
   );
 
+  // "Belge göster" ile açılan belge; düzenle/sil/yazdır bu belge üzerinde çalışır.
+  readonly shownBelgeId = signal<string | null>(null);
+
+  readonly shownBelge = computed<HiktbRecord | null>(() => {
+    const id = this.shownBelgeId();
+    if (!id) {
+      return null;
+    }
+    return this.belgeler().find((belge) => belge.id === id) ?? null;
+  });
+
+  readonly modalTitle = computed(() => {
+    if (this.modal() === 'delete') {
+      return 'Belgeyi sil';
+    }
+    if (this.modal() === 'belge') {
+      return 'Belgeyi görüntüle';
+    }
+    return this.selectedId() ? 'Belgeyi düzenle' : 'Yeni belge';
+  });
+
   constructor() {
     this.seoService.setPage({
       title: 'Hizmet İşleri Kabul Teklif Belgesi | Tahakkuk',
@@ -144,9 +166,51 @@ export class HiktbComponent {
     this.modal.set('form');
   }
 
-  openDeleteModal(id: string): void {
-    this.selectedId.set(id);
+  openDeleteModal(): void {
+    const belge = this.shownBelge();
+    if (!belge) {
+      return;
+    }
+    this.selectedId.set(belge.id);
     this.modal.set('delete');
+  }
+
+  showBelge(id: string): void {
+    this.shownBelgeId.set(id);
+    this.modal.set('belge');
+  }
+
+  openEditBelge(): void {
+    const belge = this.shownBelge();
+    if (!belge) {
+      return;
+    }
+    this.form.reset({
+      yukleniciAdi: belge.yukleniciAdi,
+      sozlesmeTarihi: belge.sozlesmeTarihi,
+      sozlesmeBedeli: belge.sozlesmeBedeli,
+      isinSuresi: belge.isinSuresi,
+      sozlesmeBitisTarihi: belge.sozlesmeBitisTarihi,
+      sureUzatlari: belge.sureUzatlari,
+      uzatimliBitisTarihi: belge.uzatimliBitisTarihi,
+      isinBitirildigiTarih: belge.isinBitirildigiTarih,
+      onIncelemeTarihi: belge.onIncelemeTarihi,
+      talepTarihi: belge.talepTarihi,
+      talimatVeren: belge.talimatVeren,
+      gununTarihi: belge.gununTarihi,
+      gorevliBilgileri: belge.gorevliBilgileri,
+      gorevUnvanlari: belge.gorevUnvanlari,
+    });
+    this.selectedId.set(belge.id);
+    this.formErrors.set({});
+    this.modal.set('form');
+  }
+
+  printBelge(): void {
+    if (!this.shownBelge()) {
+      return;
+    }
+    window.print();
   }
 
   closeModal(): void {
@@ -168,7 +232,7 @@ export class HiktbComponent {
       return;
     }
 
-    const created = addHiktb(this.allBelgeler(), {
+    const input = {
       recordNumber: contract.recordNumber,
       contractId: contract.contractId,
       isinAdi: this.record()?.isinAdi ?? '',
@@ -186,8 +250,26 @@ export class HiktbComponent {
       gununTarihi: raw.gununTarihi,
       gorevliBilgileri: raw.gorevliBilgileri.trim(),
       gorevUnvanlari: raw.gorevUnvanlari.trim(),
-    });
+    };
+
+    const editingId = this.selectedId();
+    if (editingId) {
+      const updated = updateHiktb(this.allBelgeler(), editingId, input);
+      if (!updated) {
+        this.saveError.set('Düzenlenmek istenen belge bulunamadı.');
+        return;
+      }
+      this.allBelgeler.set(updated.records);
+      this.modal.set('closed');
+      this.saveError.set('');
+      this.saveMessage.set('Belge güncellendi.');
+      void this.mirrorToDrive();
+      return;
+    }
+
+    const created = addHiktb(this.allBelgeler(), input);
     this.allBelgeler.set(created.records);
+    this.shownBelgeId.set(created.record.id);
     this.modal.set('closed');
     this.saveError.set('');
     this.saveMessage.set('Belge eklendi.');
@@ -202,6 +284,9 @@ export class HiktbComponent {
     const updated = deleteHiktb(this.allBelgeler(), id);
     if (updated.changed) {
       this.allBelgeler.set(updated.records);
+      if (this.shownBelgeId() === id) {
+        this.shownBelgeId.set(null);
+      }
       this.saveMessage.set('Belge silindi.');
       void this.mirrorToDrive();
     }
@@ -252,4 +337,38 @@ export class HiktbComponent {
   }
 
   tarih = formatTarih;
+
+  // Resmî formun bildirim cümlesindeki boşlukları andıran noktalı çizgi.
+  private readonly dots = '…………………………';
+
+  tarihOrDots(value: string): string {
+    return value ? this.tarih(value) : this.dots;
+  }
+
+  // KİK056.0/H formundaki bildirim cümlesi; boş alanlar noktalı çizgiyle gösterilir.
+  belgeMetni(belge: HiktbRecord): string {
+    return `${belge.isinAdi} işinin bitirildiğine ilişkin yüklenici ${this.isimEki(
+      belge.yukleniciAdi,
+    )} verdiği ${this.tarihOrDots(belge.talepTarihi)} tarihli dilekçe üzerine ${this.isimEki(
+      belge.talimatVeren,
+    )} talimatı ile, yukarıda yazılı işin ön incelemesi ${this.tarihOrDots(
+      belge.onIncelemeTarihi,
+    )} tarihinde tarafımızdan/tarafımdan yapılmış, işin sözleşmesine uygun olarak tamamlandığı/tamamlanmadığı ve kabule hazır olduğu/olmadığı tespit edilmiştir.`;
+  }
+
+  // Cümle içinde adın sonuna Türkçe eki (-ın/-in, sesliyle bitiyorsa -n ekli) uygular.
+  private isimEki(value: string): string {
+    const text = value.trim();
+    if (!text) {
+      return this.dots;
+    }
+    const vowelFinal = /[aeıioöuü]$/i.test(text);
+    return `${text}${vowelFinal ? 'n' : ''}${this.backOrFront(text)}`;
+  }
+
+  private backOrFront(value: string): string {
+    const vowels = value.match(/[aeıioöuü]/gi) ?? [];
+    const last = vowels.at(-1)?.toLocaleLowerCase('tr') ?? '';
+    return last === 'a' || last === 'ı' || last === 'o' || last === 'u' ? 'ın' : 'in';
+  }
 }

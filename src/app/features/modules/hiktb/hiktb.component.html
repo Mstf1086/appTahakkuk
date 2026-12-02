@@ -100,6 +100,22 @@
       >
         Yeni belge
       </button>
+      <button
+        type="button"
+        class="action"
+        (click)="openEditBelge()"
+        [disabled]="loading() || !shownBelge()"
+      >
+        Düzenle
+      </button>
+      <button
+        type="button"
+        class="action"
+        (click)="openDeleteModal()"
+        [disabled]="loading() || !shownBelge()"
+      >
+        Sil
+      </button>
       @if (!drive.isLinked() || !drive.hasSessionToken()) {
         <button type="button" class="action" (click)="loadFromDrive()" [disabled]="loading()">
           Google Drive'a bağlan
@@ -127,7 +143,7 @@
           </thead>
           <tbody>
             @for (belge of belgeler(); track belge.id) {
-              <tr>
+              <tr [class.records__row--shown]="belge.id === shownBelgeId()">
                 <td>{{ belge.belgeId }}</td>
                 <td>{{ belge.recordNumber }}</td>
                 <td>{{ belge.contractId }}</td>
@@ -138,9 +154,9 @@
                   <button
                     type="button"
                     class="action action--small"
-                    (click)="openDeleteModal(belge.id)"
+                    (click)="showBelge(belge.id)"
                   >
-                    Sil
+                    Belge göster
                   </button>
                 </td>
               </tr>
@@ -156,19 +172,103 @@
   <div class="modal-backdrop" (click)="closeModal()">
     <div
       class="modal"
+      [class.modal--wide]="modal() === 'belge'"
       role="dialog"
       aria-modal="true"
-      [attr.aria-label]="modal() === 'form' ? 'Yeni belge' : 'Belgeyi sil'"
+      [attr.aria-label]="modalTitle()"
       (click)="$event.stopPropagation()"
     >
       <header class="modal-header">
-        <h2>{{ modal() === 'form' ? 'Yeni belge' : 'Belgeyi sil' }}</h2>
+        <h2>{{ modalTitle() }}</h2>
         <button type="button" class="modal-close" (click)="closeModal()" aria-label="Kapat">
           &times;
         </button>
       </header>
 
-      @if (modal() === 'form') {
+      @if (modal() === 'belge') {
+        @if (shownBelge(); as belge) {
+          <div class="modal-body">
+            <article class="belge-doc">
+              <h3 class="belge-doc__title">
+                HİZMET İŞLERİ KABUL TEKLİF BELGESİ<sup class="belge-doc__mark">(1)</sup>
+              </h3>
+              <p class="belge-doc__ids">
+                Belge No: {{ belge.belgeId }} — Dosya No: {{ belge.recordNumber }} — Sözleşme No:
+                {{ belge.contractId }}
+              </p>
+              <table class="belge-doc__fields">
+                <tbody>
+                  <tr>
+                    <th scope="row">İşin adı:</th>
+                    <td>{{ belge.isinAdi }}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Yüklenicinin adı/ticari unvanı:</th>
+                    <td>{{ belge.yukleniciAdi }}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Sözleşme tarihi:</th>
+                    <td>{{ tarih(belge.sozlesmeTarihi) }}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Sözleşme bedeli:</th>
+                    <td>{{ formatTutarLabel(belge.sozlesmeBedeli) }}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Sözleşmeye göre işin süresi (takvim günü):</th>
+                    <td>{{ belge.isinSuresi }}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Sözleşmeye göre işin bitirilmesi gereken tarih:</th>
+                    <td>{{ tarih(belge.sozlesmeBitisTarihi) }}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Varsa süre uzatımları:</th>
+                    <td>{{ belge.sureUzatlari }}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Süre uzatımı dahil işin bitirilmesi gereken tarih:</th>
+                    <td>{{ tarih(belge.uzatimliBitisTarihi) }}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">İşin bitirildiği tarih:</th>
+                    <td>{{ tarih(belge.isinBitirildigiTarih) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+              <p class="belge-doc__text">{{ belgeMetni(belge) }}</p>
+              <p class="belge-doc__text">Gereğinin yapılmasını arz ederim/ederiz.</p>
+              <p class="belge-doc__date">Tarih : {{ tarihOrDots(belge.gununTarihi) }}</p>
+              <div class="belge-doc__sign">
+                <p class="belge-doc__sign-head">Görevli veya görevlilerin;</p>
+                <p>Adı Soyadı ve İmzaları&nbsp;:</p>
+                <p class="belge-doc__sign-value">{{ belge.gorevliBilgileri }}</p>
+                <p>Görev ünvanları&nbsp;:</p>
+                <p class="belge-doc__sign-value">{{ belge.gorevUnvanlari }}</p>
+              </div>
+              <p class="belge-doc__footnote">
+                (1) Kontrol Teşkilatı tarafından tespit edilen eksik veya kusurlu iş kısımlarına
+                ilişkin bilgiler bir liste halinde bu belgeye eklenir.
+              </p>
+              <p class="belge-doc__form">Standart Form KİK056.0/H</p>
+              <p class="belge-doc__form">Hizmet İşleri Kabul Teklif Belgesi</p>
+            </article>
+          </div>
+          <footer class="modal-footer">
+            <button type="button" class="action" (click)="closeModal()">Kapat</button>
+            <button type="button" class="action action--primary" (click)="printBelge()">
+              Yazdır
+            </button>
+          </footer>
+        } @else {
+          <div class="modal-body">
+            <p class="modal-hint">Belge bulunamadı.</p>
+          </div>
+          <footer class="modal-footer">
+            <button type="button" class="action action--primary" (click)="closeModal()">Kapat</button>
+          </footer>
+        }
+      } @else if (modal() === 'form') {
         <form class="modal-body" [formGroup]="form" novalidate>
           <label for="yukleniciAdi">Yüklenicinin adı/ticari unvanı</label>
           <input id="yukleniciAdi" type="text" formControlName="yukleniciAdi" autocomplete="off" />

@@ -5,10 +5,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '../../environments/environment';
 import { AuthService } from './auth.service';
 import { DOCUMENTS_SHEET_NAME, GoogleDriveService } from './google-drive.service';
+import { UserProfileService, DriveLinkInfo } from './user-profile.service';
+
+const profileStub = {
+  getDriveLink: vi.fn<() => Promise<DriveLinkInfo | null>>(async () => null),
+  setDriveLink: vi.fn<(info: DriveLinkInfo) => Promise<void>>(async () => undefined),
+  clearDriveLink: vi.fn<(uid: string) => Promise<void>>(async () => undefined),
+};
 
 const authStub = {
   user: signal<{ uid: string; email: string } | null>({ uid: 'u1', email: 'asd@asd.com' }),
-  waitForAuthState: () => Promise.resolve(),
+  waitForAuthState: () => Promise.resolve({ uid: 'u1', email: '[EMAIL_1]' }),
 };
 
 const sheetState = { created: false };
@@ -59,6 +66,9 @@ describe('GoogleDriveService', () => {
   };
 
   beforeEach(() => {
+    profileStub.getDriveLink.mockResolvedValue(null);
+    profileStub.setDriveLink.mockResolvedValue(undefined);
+    profileStub.clearDriveLink.mockResolvedValue(undefined);
     sheetState.created = false;
     sheetWriteOverride = null;
     initTokenClient = vi.fn(
@@ -108,7 +118,11 @@ describe('GoogleDriveService', () => {
     );
 
     TestBed.configureTestingModule({
-      providers: [GoogleDriveService, { provide: AuthService, useValue: authStub }],
+      providers: [
+        GoogleDriveService,
+        { provide: AuthService, useValue: authStub },
+        { provide: UserProfileService, useValue: profileStub },
+      ],
     });
   });
 
@@ -418,5 +432,99 @@ describe('GoogleDriveService', () => {
       .at(-1);
     const body = JSON.parse(putCall?.[1].body as string) as { values: string[][] };
     expect(body.values[1]).toEqual(['Kırtasiye alımı', 'Mal', '']);
+  });
+
+  it('Firestore bağlantı kaydı localStorage yerine kullanılır', async () => {
+    profileStub.getDriveLink.mockResolvedValue({
+      uid: 'u1',
+      email: '[EMAIL_2]',
+      folderName: 'tahakkuk.web.app',
+      folderId: 'folder-firestore',
+      folderUrl: 'https://drive.google.com/drive/folders/folder-firestore',
+      connectedAt: '2026-11-27T10:00:00.000Z',
+    });
+    localStorage.setItem('tahakkuk.driveLink', JSON.stringify({ uid: 'u1', folderId: 'eski' }));
+
+    const service = createService();
+    TestBed.inject(ApplicationRef).tick();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(service.status()).toBe('linked');
+    expect(service.info()?.folderId).toBe('folder-firestore');
+  });
+
+  it('localStorage kaydı Firestore yoksa Firestore’a taşınır', async () => {
+    localStorage.setItem(
+      'tahakkuk.driveLink',
+      JSON.stringify({
+        uid: 'u1',
+        email: '[EMAIL_2]',
+        folderName: 'tahakkuk.web.app',
+        folderId: 'folder1',
+        folderUrl: 'https://drive.google.com/drive/folders/folder1',
+        connectedAt: '2026-11-12T10:00:00.000Z',
+      }),
+    );
+
+    const service = createService();
+    TestBed.inject(ApplicationRef).tick();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(service.status()).toBe('linked');
+    expect(profileStub.setDriveLink).toHaveBeenCalledWith(
+      expect.objectContaining({ uid: 'u1', folderId: 'folder1' }),
+    );
+  });
+
+  it('Firestore okuma hatasında localStorage kaydına düşülür', async () => {
+    profileStub.getDriveLink.mockRejectedValue(new Error('PERMISSION_DENIED'));
+    localStorage.setItem(
+      'tahakkuk.driveLink',
+      JSON.stringify({
+        uid: 'u1',
+        email: '[EMAIL_2]',
+        folderName: 'tahakkuk.web.app',
+        folderId: 'folder1',
+        folderUrl: 'https://drive.google.com/drive/folders/folder1',
+        connectedAt: '2026-11-12T10:00:00.000Z',
+      }),
+    );
+
+    const service = createService();
+    TestBed.inject(ApplicationRef).tick();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(service.status()).toBe('linked');
+    expect(service.info()?.folderId).toBe('folder1');
+    expect(profileStub.setDriveLink).toHaveBeenCalled();
+  });
+
+  it('yeni bağlantı Firestore’a token olmadan yazılır', async () => {
+    const service = createService();
+
+    await service.connect();
+
+    expect(profileStub.setDriveLink).toHaveBeenCalledTimes(1);
+    const info = profileStub.setDriveLink.mock.calls[0]?.[0] as unknown as Record<string, unknown>;
+    expect(info).toMatchObject({
+      uid: 'u1',
+      folderId: 'folder1',
+      folderName: 'tahakkuk.web.app',
+      folderUrl: 'https://drive.google.com/drive/folders/folder1',
+    });
+    expect(typeof info['email']).toBe('string');
+    expect(JSON.stringify(info)).not.toContain('test-token');
+    expect(info['accessToken']).toBeUndefined();
+  });
+
+  it('bağlantı kaldırıldığında Firestore kaydı da silinir', async () => {
+    const service = createService();
+    await service.connect();
+
+    service.disconnect();
+
+    expect(localStorage.getItem('tahakkuk.driveLink')).toBeNull();
+    expect(profileStub.clearDriveLink).toHaveBeenCalledWith('u1');
+    expect(service.status()).toBe('disconnected');
   });
 });

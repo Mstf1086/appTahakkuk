@@ -184,6 +184,101 @@
   border-bottom: none;
 }
 
+.records__row--shown td {
+  background: #eef2ff;
+}
+
+/* Belge görüntüleme penceresi KİK056.0/H formunu göstereceği için daha geniştir. */
+.modal--wide {
+  max-width: 46rem;
+}
+
+/* "Belge göster" penceresindeki KİK056.0/H belgesi; ekran ve yazdırma aynı düzeni kullanır. */
+.belge-doc {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  color: #111827;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.belge-doc__title {
+  margin: 0;
+  font-size: 1rem;
+  text-align: center;
+}
+
+.belge-doc__ids {
+  margin: 0;
+  color: #6b7280;
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+/* Resmî formdaki gibi iki sütunlu etiket/değer tablosu: etiket solda, değer onun yanında. */
+.belge-doc__fields {
+  width: 100%;
+  margin: 0;
+  border-collapse: collapse;
+  border: 1px solid #d1d5db;
+  table-layout: fixed;
+}
+
+.belge-doc__fields th,
+.belge-doc__fields td {
+  padding: 0.45rem 0.75rem;
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+}
+
+.belge-doc__fields th {
+  width: 55%;
+  color: #374151;
+}
+
+.belge-doc__fields tr + tr th,
+.belge-doc__fields tr + tr td {
+  border-top: 1px solid #e5e7eb;
+}
+
+.belge-doc__text {
+  margin: 0;
+  text-align: justify;
+}
+
+.belge-doc__date {
+  margin: 0;
+}
+
+.belge-doc__sign p {
+  margin: 0 0 0.5rem;
+}
+
+.belge-doc__sign p:last-child {
+  margin-bottom: 0;
+}
+
+.belge-doc__footnote {
+  margin: 0;
+  color: #6b7280;
+  font-size: 0.78rem;
+}
+
+.belge-doc__form {
+  margin: 0;
+  font-size: 0.78rem;
+  text-align: center;
+}
+
+.belge-doc__form:first-of-type {
+  margin-top: 0.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid #e5e7eb;
+  font-weight: 700;
+}
+
 .badge {
   display: inline-block;
   padding: 0.2rem 0.55rem;

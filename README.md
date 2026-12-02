@@ -21,6 +21,7 @@ Hesaplama** modülü ise misafirler tarafından da giriş yapılmadan kullanıla
 ## Özellikler
 
 - **Firebase Authentication**: e-posta/şifre ile giriş, **Google ile giriş**, hesap oluşturma ve çıkış.
+  Her girişte (Google veya e-posta) kullanıcı Firestore `kullanıcılar` koleksiyonuna kaydedilir.
 - **Korumalı alan**: `/profile` rotası `authGuard` ile korunur ve menülerde yalnızca giriş yapmış
   kullanıcılara gösterilir; oturum yoksa `/login?returnUrl=...` adresine yönlendirilir.
 - **Misafir erişimi**: `/` (varsayılan sayfa) ve `/anasayfa` misafirlere açıktır; anasayfada
@@ -111,8 +112,27 @@ komutlarından önce otomatik çalışır (`pre*` scriptleri).
 2. **Authentication → Sign-in method** → **Email/Password** → etkinleştirin.
 3. **Authentication → Settings → Authorized domains** → yayın alan adınızı ekleyin (`localhost`
    geliştirme için varsayılan olarak izinlidir).
-4. **Project settings → Your apps → Web** uygulamasından yapılandırma değerlerini `.env`
+4. **Firestore Database** → **Create database** (yoksa) → kuralları şu dosyadaki ile değiştirin ve
+   **Publish** yapın: `firestore.rules`. Kural yalnızca giriş yapmış kullanıcının kendi
+   `kullanıcılar/{uid}` belgesini okumasına/yazmasına izin verir:
+   ```text
+   match /kullanıcılar/{uid} {
+     allow read, write: if request.auth != null && request.auth.uid == uid;
+   }
+   ```
+   Bu kural yayınlanmazsa profil kayıtları ve Drive bağlantı metadata’sı Firestore’a
+   yazılamaz; uygulama yine çalışır, hata konsola `[Tahakkuk] [UYARI]` olarak yazılır.
+5. **Project settings → Your apps → Web** uygulamasından yapılandırma değerlerini `.env`
    dosyasına kopyalayın.
+
+## Kullanıcı profilleri (Firestore)
+
+Her girişte (e-posta/şifre, Google veya oturum geri yükleme) kullanıcı `kullanıcılar/{uid}`
+belgesine yazılır: e-posta, görünen ad, giriş sağlayıcıları ve son giriş zamanı güncellenir;
+ilk oluşturma zamanı korunur. Profildeki ad değişikliği de buraya işlenir. Google ile giriş
+yapan kullanıcıların Firebase Authentication kaydı zaten varsa Firestore belgesi de aynı
+şekilde oluşturulur. Tüm işlemler "en iyi çaba" ilkesiyledir: Firestore hatası girişi engellemez,
+yalnızca konsola kaydedilir.
 
 ## Google ile giriş
 
@@ -151,11 +171,13 @@ açılır. Profil sayfasındaki **Google Drive'a bağlan** düğmesi de aynı ak
 
 Kapsam (`scope`): `https://www.googleapis.com/auth/drive.file`, `email`, `profile`. `drive.file`
 kapsamı yalnızca uygulamanın oluşturduğu dosyalara erişir; kullanıcının mevcut Drive içeriği
-okunmaz. Bağlantı bilgisi (hesap e-postası, klasör kimliği, bağlantı tarihi; token değil)
-kullanıcı çıkış yapana kadar `localStorage` üzerinde tutulur — sayfa yenilemede ve yeni
-sekmede bağlantı korunur. Çıkışta (elle veya 30 dakika işlem yapılmaması sonrası otomatik)
-uygulamaya ait tüm tarayıcı kayıtları (`tahakkuk.` anahtarları) ve Drive bağlantı durumu
-temizlenir; erişim token'ı hiçbir zaman saklanmaz.
+okunmaz. Bağlantı bilgisi (hesap e-postası, klasör kimliği, bağlantı tarihi; token değil) hem
+Firestore'daki `kullanıcılar/{uid}` belgesine hem de aynı tarayıcıda hızlı geri yükleme için
+`localStorage` üzerine yazılır. Erişim token'ı hiçbir zaman saklanmaz; sayfa yenilendiğinde veya
+yeni bir cihazda giriş yapıldığında mevcut izinle sessizce yenilenir. Google oturumu/izni
+olmayan bir tarayıcıda ilk bağlantıda onay penceresi açılması gerekir. Elle "Bağlantıyı kaldır"
+yapıldığında Firestore kaydı ve yerel kayıt silinir; çıkışta (elle veya 30 dakika işlem
+yapılmaması sonrası otomatik) yalnızca yerel kayıt korunur, Drive bağlantı durumu sıfırlanır.
 
 Uygulama Drive'ında üç Google Sheets tablosu tutulur: Dosya Modülü için **dosyalar**,
 Sözleşme Modülü için **sözleşmeler**, HİKTB modülü için **hizmet işleri kabul teklif belgeleri**.
@@ -367,7 +389,32 @@ düzenlemek için; erişim yalnızca Sözleşme Modülü listesindeki **"Belge A
   sözleşme eşleşmezse Sözleşme Modülü'ne) kullanıcı yönlendirilir; belge her zaman bir dosya
   kaydı ve bir sözleşmeye bağlıdır.
 - **Belge listesi**: ilgili sözleşmeye kayıtlı belgeler tablo halinde listelenir (BELGE ID,
-  yüklenici, tarihler, tutar); belge başına `Sil` onayı vardır.
+  yüklenici, tarihler, tutar).
+- **Belge görüntüleme (resmî form düzeni)**: listedeki her satırdaki **"Belge göster"** düğmesi
+  belgeyi ayrı pencerede, `docs/HİZMET İŞLERİ KABUL TEKLİF BELGESİ.doc` (Standart Form
+  KİK056.0/H) düzenine uygun gösterir: başlık `HİZMET İŞLERİ KABUL TEKLİF BELGESİ(1)`
+  (üst simgedeki `(1)` yalnızca dipnot göstergesidir), resmî formdaki iki sütunlu etiket/değer
+  tablosu sırasıyla dokuz alanı
+  (`İşin adı:`, `Yüklenicinin adı/ticari unvanı:`, `Sözleşme tarihi:`, `Sözleşme bedeli:`,
+  `Sözleşmeye göre işin süresi (takvim günü):`, `Sözleşmeye göre işin bitirilmesi gereken tarih:`,
+  `Varsa süre uzatımları:`, `Süre uzatımı dahil işin bitirilmesi gereken tarih:`,
+  `İşin bitirildiği tarih:`), ardından formdaki bildirim cümlesi (yüklenici adı, dilekçe tarihi,
+  talimat veren ve ön inceleme tarihi doldurulur; boş alanlar resmî formdaki gibi noktalı çizgiyle
+  gösterilir), "Gereğinin yapılmasını arz ederim/ederiz.", `Tarih :` satırı, "Görevli veya
+  görevlilerin;" imza bölümü, (1) dipnotu ve "Standart Form KİK056.0/H / Hizmet İşleri Kabul
+  Teklif Belgesi" alt bilgisi. Alan adları belgede numaralandırılmadığı için pencerede de
+  numara kullanılmaz; Belge No / Dosya No / Sözleşme No tek satırda gösterilir.
+- **Yazdırma (A4 raporu)**: penceredeki **"Yazdır"** düğmesi yalnızca açık belgeyi yazdırır — üst
+  menü, kenar çubuk, alt bilgi, düğme çubuğu ve pencerenin başlık/alt bilgi satırları yazdırmaya
+  dahil edilmez. Yazdırma stili `src/styles.css` içindedir: A4 dikey sayfa ve 18/16 mm kenar
+  boşluğu, siyah metin ve çizgiler, 12 pt gövde / 13 pt başlık, alan tablosunun her satırı ve
+  imza bölümü
+  sayfa sonunda bölünmez (`break-inside: avoid`). Belge penceresi kapalıyken sayfa normal
+  şekilde yazdırılır.
+- **Düzenle ve Sil**: "Yeni belge" düğmesiyle aynı düğme çubuğundadır ve "Belge göster" ile
+  açılan belge üzerinde çalışır; açık belge yoksa devre dışıdır. **Düzenle** belgeyi form
+  alanlarıyla açar, güncelleme Drive tablosuna yazılır. Yeni belge eklendikten sonra belge
+  penceresi kendiliğinden açılır.
 - **Belge ID**: `HİKTB-000001` biçiminde benzersiz kimlik alır ve tabloda BELGE ID sütununda
   görünür; sıralama ve tekilleştirme bu kimliğe göre yapılır.
 - **Belge formu**: sözleşmeden yüklenici adı, sözleşme tarihi ve bedel öndoldurulur; işin
@@ -375,9 +422,9 @@ düzenlemek için; erişim yalnızca Sözleşme Modülü listesindeki **"Belge A
   veren, günün tarihi, görevli bilgileri ve unvanları doldurulur. Zorunlu alanlar boşsa
   form altında Türkçe hata gösterilir.
 - **Otomatik Drive senkronizasyonu**: modül açıldığında Drive'daki
-  **hizmet işleri kabul teklif belgeleri** tablosu otomatik yüklenir; belge eklendiğinde veya
-  silindiğinde tablo başlık satırıyla **baştan yazılır**. Tablolar okunurken liste yerinde
-  "Yükleniyor…" göstergesi belirir.
+  **hizmet işleri kabul teklif belgeleri** tablosu otomatik yüklenir; belge eklendiğinde,
+  güncellendiğinde veya silindiğinde tablo başlık satırıyla **baştan yazılır**. Tablolar
+  okunurken liste yerinde "Yükleniyor…" göstergesi belirir.
 
 ### Biçimler
 

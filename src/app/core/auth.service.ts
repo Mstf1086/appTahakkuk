@@ -12,6 +12,7 @@ import {
 } from 'firebase/auth';
 import { auth } from './firebase';
 import { ErrorLogger } from './error-logger';
+import { UserProfileService } from './user-profile.service';
 
 export type AuthMode = 'login' | 'register';
 
@@ -19,6 +20,7 @@ export type AuthMode = 'login' | 'register';
 export class AuthService {
   private readonly router = inject(Router);
   private readonly logger = inject(ErrorLogger);
+  private readonly profiles = inject(UserProfileService);
   private readonly currentUser = signal<User | null>(null);
   private readonly stateReady = signal(false);
   private resolveState: ((user: User | null) => void) | null = null;
@@ -42,6 +44,10 @@ export class AuthService {
       this.stateReady.set(true);
       this.resolveState?.(user);
       this.resolveState = null;
+      // E-posta/Google girişi, kayıt ve oturum geri yükleme tek noktada kapsanır.
+      if (user) {
+        void this.profiles.ensureUser(user);
+      }
     });
   }
 
@@ -61,7 +67,8 @@ export class AuthService {
   // girilmediği için Cloud Console origins/VITE_GOOGLE_CLIENT_ID gerektirmez.
   async loginWithGoogle(): Promise<void> {
     const client = this.requireAuth();
-    await signInWithPopup(client, new GoogleAuthProvider());
+    const credential = await signInWithPopup(client, new GoogleAuthProvider());
+    void this.profiles.ensureUser(credential.user);
   }
 
   async register(email: string, password: string, displayName: string): Promise<void> {
@@ -70,6 +77,7 @@ export class AuthService {
     if (displayName) {
       await updateProfile(credential.user, { displayName });
     }
+    void this.profiles.ensureUser(credential.user, (displayName || credential.user.displayName) ?? undefined);
   }
 
   async logout(): Promise<void> {
@@ -106,6 +114,7 @@ export class AuthService {
     }
     await updateProfile(user, { displayName });
     this.currentUser.set({ ...user, displayName } as User);
+    void this.profiles.setDisplayName(user.uid, displayName);
   }
 
   private requireAuth() {
