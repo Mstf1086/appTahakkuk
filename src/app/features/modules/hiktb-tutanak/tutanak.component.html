@@ -1,0 +1,535 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <h1>Hizmet İşleri Kabul Tutanağı</h1>
+      <p class="subtitle">
+        KİK057.0/H standard formuna göre düzenlenir; tutanaklar Google Drive'daki "hizmet işleri
+        kabul tutanakları" tablosuna otomatik yazılır.
+      </p>
+    </div>
+    @if (!user()) {
+      <p class="guest-note">
+        Tutanakları görüntülemek ve kaydetmek için
+        <a routerLink="/login" [queryParams]="{ returnUrl: '/modules/dosya' }">giriş yapın</a>.
+      </p>
+    }
+  </header>
+
+  @if (record(); as record) {
+    <section class="record-panel">
+      <div class="record-panel-head">
+        <span class="badge badge--drive">Dosya: {{ record.recordNumber }}</span>
+        <h2>{{ record.isinAdi }}</h2>
+      </div>
+      <dl class="record-meta">
+        <div>
+          <dt>DOSYA ID</dt>
+          <dd>{{ record.recordNumber }}</dd>
+        </div>
+        <div>
+          <dt>Türü</dt>
+          <dd>Hizmet</dd>
+        </div>
+        <div>
+          <dt>Alım tarihi</dt>
+          <dd>{{ tarih(record.alimTarihi) }}</dd>
+        </div>
+        @if (record.aciklama) {
+          <div>
+            <dt>Açıklama</dt>
+            <dd>{{ record.aciklama }}</dd>
+          </div>
+        }
+      </dl>
+    </section>
+  } @else {
+    <p class="empty-state">
+      Bu adres bir dosya kaydına işaret etmiyor. Dosya Modülü'nden bir kayıt için
+      "Sözleşme Aç" düğmesini kullanın.
+    </p>
+  }
+
+  @if (belge(); as belge) {
+    <section class="record-panel">
+      <div class="record-panel-head">
+        <span class="badge">Kabul Teklif Belgesi: {{ belge.belgeId }}</span>
+        <button type="button" class="action action--small" (click)="backToBelge()">
+          Belgeye dön
+        </button>
+      </div>
+      <dl class="record-meta">
+        <div>
+          <dt>BELGE ID</dt>
+          <dd>{{ belge.belgeId }}</dd>
+        </div>
+        <div>
+          <dt>SÖZLEŞME ID</dt>
+          <dd>{{ belge.contractId }}</dd>
+        </div>
+        <div>
+          <dt>Yüklenici</dt>
+          <dd>{{ belge.yukleniciAdi }}</dd>
+        </div>
+        <div>
+          <dt>İşin bitirildiği tarih</dt>
+          <dd>{{ tarih(belge.isinBitirildigiTarih) }}</dd>
+        </div>
+      </dl>
+    </section>
+  } @else if (contract()) {
+    <p class="empty-state">
+      Bu adres bir kabul teklif belgesine işaret etmiyor. Hizmet İşleri Kabul Teklif Belgesi
+      modülünden bir belge için "Tutanak Aç" düğmesini kullanın.
+    </p>
+  }
+
+  @if (drive.error(); as driveError) {
+    <p class="form-error">{{ driveError }}</p>
+  } @else if (saveError(); as saveErrorText) {
+    <p class="form-error">{{ saveErrorText }}</p>
+  } @else if (saveMessage(); as saveMessageText) {
+    <p class="form-success">{{ saveMessageText }}</p>
+  } @else {
+    <p class="form-status form-status--idle">Bilgi mesajı burada görünür.</p>
+  }
+
+  @if (user() && belge()) {
+    <div class="menu-bar">
+      <button
+        type="button"
+        class="action action--primary"
+        (click)="openNewTutanak()"
+        [disabled]="loading()"
+      >
+        Yeni tutanak
+      </button>
+      <button
+        type="button"
+        class="action"
+        (click)="openEditTutanak()"
+        [disabled]="loading() || !shownTutanak()"
+      >
+        Düzenle
+      </button>
+      <button
+        type="button"
+        class="action"
+        (click)="openDeleteModal()"
+        [disabled]="loading() || !shownTutanak()"
+      >
+        Sil
+      </button>
+      @if (!drive.isLinked() || !drive.hasSessionToken()) {
+        <button type="button" class="action" (click)="loadFromDrive()" [disabled]="loading()">
+          Google Drive'a bağlan
+        </button>
+      }
+    </div>
+
+    @if (loading()) {
+      <p class="loading-state"><span class="spinner" aria-hidden="true"></span> Yükleniyor…</p>
+    } @else if (tutanaklar().length === 0) {
+      <p class="empty-state">Bu belgeye ait tutanak yok. "Yeni tutanak" ile ekleyin.</p>
+    } @else {
+      <div class="table-wrap">
+        <table class="records">
+          <thead>
+            <tr>
+              <th scope="col">TUTANAK ID</th>
+              <th scope="col">BELGE ID</th>
+              <th scope="col">Komisyon başkanı</th>
+              <th scope="col">Muayene tarihleri</th>
+              <th scope="col">İşlem</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (tutanak of tutanaklar(); track tutanak.id) {
+              <tr [class.records__row--shown]="tutanak.id === shownTutanakId()">
+                <td>{{ tutanak.tutanakId }}</td>
+                <td>{{ tutanak.belgeId }}</td>
+                <td>{{ tutanak.baskan }}</td>
+                <td>{{ tarih(tutanak.muayeneBaslangic) }} — {{ tarih(tutanak.muayeneBitis) }}</td>
+                <td>
+                  <button
+                    type="button"
+                    class="action action--small"
+                    (click)="showTutanak(tutanak.id)"
+                  >
+                    Tutanak göster
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+</section>
+
+@if (modal() !== 'closed' && belge()) {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div
+      class="modal"
+      [class.modal--wide]="modal() === 'tutanak'"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-label]="modalTitle()"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="modal-header">
+        <h2>{{ modalTitle() }}</h2>
+        <button type="button" class="modal-close" (click)="closeModal()" aria-label="Kapat">
+          &times;
+        </button>
+      </header>
+
+      @if (modal() === 'tutanak') {
+        @if (shownTutanak(); as tutanak) {
+          <div class="modal-body">
+            <article class="belge-doc">
+              <h3 class="belge-doc__title">HİZMET İŞLERİ KABUL TUTANAĞI</h3>
+              <p class="belge-doc__ids">
+                Tutanak No: {{ tutanak.tutanakId }} — Belge No: {{ tutanak.belgeId }} — Dosya No:
+                {{ tutanak.recordNumber }} — Sözleşme No: {{ tutanak.contractId }}
+              </p>
+              <table class="belge-doc__fields">
+                <tbody>
+                  <tr>
+                    <th scope="row">İşin adı:</th>
+                    <td>{{ tutanak.isinAdi }}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Yüklenicinin adı/ticari unvanı:</th>
+                    <td>{{ tutanak.yukleniciAdi }}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Sözleşme tarihi:</th>
+                    <td>{{ tarih(tutanak.sozlesmeTarihi) }}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Sözleşme bedeli:</th>
+                    <td>{{ formatTutarLabel(tutanak.sozlesmeBedeli) }}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Sözleşmeye göre işin süresi(takvim günü):</th>
+                    <td>{{ tutanak.isinSuresi }}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Sözleşmeye göre işin bitirilmesi gereken tarih:</th>
+                    <td>{{ tarih(tutanak.sozlesmeBitisTarihi) }}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Varsa süre uzatımları:</th>
+                    <td>{{ tutanak.sureUzatlari }}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Süre uzatımı dahil işin bitirilmesi gereken tarih:</th>
+                    <td>{{ tarih(tutanak.uzatimliBitisTarihi) }}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">İşin bitirildiği tarih:</th>
+                    <td>{{ tarih(tutanak.isinBitirildigiTarih) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+              <p class="belge-doc__text">
+                {{ dotsOr(tutanak.sozlesmeKarsiTarafi) }} ile yüklenici {{ tutanak.yukleniciAdi }}
+                arasında imzalanan sözleşme kapsamında gerçekleştirilen iş için düzenlenen KABUL
+                TEKLİF BELGESİ'nden ön incelemenin yapıldığı anlaşılmış olup;
+                {{ dateOrDots(tutanak.makamOluruTarihi) }} tarihli makam oluru ile;
+              </p>
+              <div class="belge-doc__komisyon">
+                <p class="belge-doc__sign-head">MUAYENE VE KABUL KOMİSYONU</p>
+                <p class="belge-doc__komisyon-row">Başkan: {{ tutanak.baskan }}</p>
+                @if (tutanak.uye1.trim()) {
+                  <p class="belge-doc__komisyon-row">Üye: {{ tutanak.uye1 }}</p>
+                }
+                @if (tutanak.uye2.trim()) {
+                  <p class="belge-doc__komisyon-row">Üye: {{ tutanak.uye2 }}</p>
+                }
+                @if (tutanak.uye3.trim()) {
+                  <p class="belge-doc__komisyon-row">Üye: {{ tutanak.uye3 }}</p>
+                }
+              </div>
+              <p class="belge-doc__text">
+                olmak üzere teşkil edilen MUAYENE VE KABUL KOMİSYONUMUZ, kontrol teşkilatı ve
+                yüklenici {{ dotsOr(tutanak.muayeneYeri) }} de hazır olduğu halde
+                {{ dateOrDots(tutanak.muayeneBaslangic) }} - {{ dateOrDots(tutanak.muayeneBitis) }}
+                tarihleri arasında işyerinde (kabul için öngörülen yere) giderek yüklenici
+                tarafından yapılmış işleri kabul bakımından incelemiş ve aşağıda yazılı hususları
+                tespit etmiştir. Yapılan işin sözleşme ve eklerine uygun olduğu ve kabule engel
+                olabilecek eksik, kusur ve arızaların bulunmadığı görülmüştür.
+              </p>
+              <div class="belge-doc__ancak">
+                <p class="belge-doc__ancak-head">
+                  ANCAK<sup class="belge-doc__mark">(1)</sup>
+                </p>
+                <p class="belge-doc__sign-value">{{ dotsOr(tutanak.ancakNotu) }}</p>
+              </div>
+              <p class="belge-doc__text">
+                SONUÇ: Kabul bakımından muayene ve inceleme işlemlerinin yapılması görevi
+                Komisyonumuza verilmiş bulunan söz konusu işin yukarıda belirtilen (varsa
+                ayrıntıları veya gerekçeleri ekli sayfalarda sayılan ve gösterilen) kayıtlarla ve
+                bitim tarihi de {{ dateOrDots(tutanak.itibariBitisTarihi) }} olarak itibar edilmek
+                üzere kabulünün yapılması Komisyonumuzca uygun görülmüş ve
+                {{ dotsOr(tutanak.onayMakami) }} Makamın onayına sunulmak üzere işbu Kabul
+                Tutanağı {{ tutanak.nushaSayisi }} nüsha olarak düzenlenmiştir.
+              </p>
+              <p class="belge-doc__date">Tarih: {{ dateOrDots(tutanak.tutanakTarihi) }}</p>
+              <div class="belge-doc__pair">
+                <div class="belge-doc__pair-col">
+                  <p class="belge-doc__sign-head">MUAYENE VE KABUL KOMİSYONU</p>
+                  <p>Başkanın adı, soyadı ve imzası:</p>
+                  <p class="belge-doc__sign-value">{{ tutanak.baskan }}</p>
+                  <p>Üyelerin adı, soyadı ve imzaları:</p>
+                  <p class="belge-doc__sign-value">{{ uyelerMetni(tutanak) }}</p>
+                </div>
+                <div class="belge-doc__pair-col">
+                  <p class="belge-doc__sign-head">Yüklenici</p>
+                  <p>Adı, soyadı veya ticaret unvanı ve imzası:</p>
+                  <p class="belge-doc__sign-value">{{ tutanak.yukleniciAdi }}</p>
+                </div>
+              </div>
+              <p class="belge-doc__date">Kabul Tutanağının onay tarihi:</p>
+              <p class="belge-doc__date">Yetkili makamın imzası:</p>
+              <div class="belge-doc__note-box">
+                <p class="belge-doc__footnote-head">Komisyon üyelerinin düşünceleri</p>
+                <p class="belge-doc__sign-value">{{ dotsOr(tutanak.komisyonGorusleri) }}</p>
+                <p class="belge-doc__footnote">
+                  (1) Buraya muayene ve kabul komisyonu üyelerinin düşünceleri ile varsa kusur ve
+                  noksanların kaç maddeden ibaret olduğu, tamamlanması için gereken süre
+                  yazılacaktır.
+                </p>
+              </div>
+              <p class="belge-doc__form">Standart Form KİK057.0/H</p>
+              <p class="belge-doc__form">Hizmet İşleri Kabul Tutanağı</p>
+            </article>
+          </div>
+          <footer class="modal-footer">
+            <button type="button" class="action" (click)="closeModal()">Kapat</button>
+            <button type="button" class="action action--primary" (click)="printTutanak()">
+              Yazdır
+            </button>
+          </footer>
+        } @else {
+          <div class="modal-body">
+            <p class="modal-hint">Tutanak bulunamadı.</p>
+          </div>
+          <footer class="modal-footer">
+            <button type="button" class="action action--primary" (click)="closeModal()">Kapat</button>
+          </footer>
+        }
+      } @else if (modal() === 'form') {
+        <form class="modal-body" [formGroup]="form" novalidate>
+          <label for="yukleniciAdi">Yüklenicinin adı/ticari unvanı</label>
+          <input id="yukleniciAdi" type="text" formControlName="yukleniciAdi" autocomplete="off" />
+          @if (formErrors()['yukleniciAdi']) {
+            <p class="field-error">{{ formErrors()['yukleniciAdi'] }}</p>
+          }
+
+          <label for="sozlesmeKarsiTarafi">Sözleşme karşı tarafı (isteğe bağlı)</label>
+          <input
+            id="sozlesmeKarsiTarafi"
+            type="text"
+            formControlName="sozlesmeKarsiTarafi"
+            autocomplete="off"
+          />
+
+          <div class="form-row">
+            <div>
+              <label for="sozlesmeTarihi">Sözleşme tarihi</label>
+              <input id="sozlesmeTarihi" type="date" formControlName="sozlesmeTarihi" />
+              @if (formErrors()['sozlesmeTarihi']) {
+                <p class="field-error">{{ formErrors()['sozlesmeTarihi'] }}</p>
+              }
+            </div>
+            <div>
+              <label for="sozlesmeBedeli">Sözleşme bedeli</label>
+              <input
+                id="sozlesmeBedeli"
+                type="text"
+                inputmode="decimal"
+                placeholder="555.555,00"
+                formControlName="sozlesmeBedeli"
+                autocomplete="off"
+              />
+              @if (formErrors()['sozlesmeBedeli']) {
+                <p class="field-error">{{ formErrors()['sozlesmeBedeli'] }}</p>
+              }
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div>
+              <label for="isinSuresi">İşin süresi (takvim günü)</label>
+              <input
+                id="isinSuresi"
+                type="text"
+                inputmode="numeric"
+                placeholder="Örn. 120"
+                formControlName="isinSuresi"
+                autocomplete="off"
+              />
+              @if (formErrors()['isinSuresi']) {
+                <p class="field-error">{{ formErrors()['isinSuresi'] }}</p>
+              }
+            </div>
+            <div>
+              <label for="sozlesmeBitisTarihi">Bitirilmesi gereken tarih</label>
+              <input id="sozlesmeBitisTarihi" type="date" formControlName="sozlesmeBitisTarihi" />
+              @if (formErrors()['sozlesmeBitisTarihi']) {
+                <p class="field-error">{{ formErrors()['sozlesmeBitisTarihi'] }}</p>
+              }
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div>
+              <label for="sureUzatlari">Varsa süre uzatımları (isteğe bağlı)</label>
+              <input
+                id="sureUzatlari"
+                type="text"
+                placeholder="Örn. 30 gün"
+                formControlName="sureUzatlari"
+                autocomplete="off"
+              />
+            </div>
+            <div>
+              <label for="uzatimliBitisTarihi">Uzatım dahil bitiş tarihi (isteğe bağlı)</label>
+              <input id="uzatimliBitisTarihi" type="date" formControlName="uzatimliBitisTarihi" />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div>
+              <label for="isinBitirildigiTarih">İşin bitirildiği tarih</label>
+              <input id="isinBitirildigiTarih" type="date" formControlName="isinBitirildigiTarih" />
+              @if (formErrors()['isinBitirildigiTarih']) {
+                <p class="field-error">{{ formErrors()['isinBitirildigiTarih'] }}</p>
+              }
+            </div>
+            <div>
+              <label for="makamOluruTarihi">Makam oluru tarihi</label>
+              <input id="makamOluruTarihi" type="date" formControlName="makamOluruTarihi" />
+              @if (formErrors()['makamOluruTarihi']) {
+                <p class="field-error">{{ formErrors()['makamOluruTarihi'] }}</p>
+              }
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div>
+              <label for="baskan">Komisyon başkanı</label>
+              <input id="baskan" type="text" formControlName="baskan" autocomplete="off" />
+              @if (formErrors()['baskan']) {
+                <p class="field-error">{{ formErrors()['baskan'] }}</p>
+              }
+            </div>
+            <div>
+              <label for="uye1">Komisyon üyesi 1 (isteğe bağlı)</label>
+              <input id="uye1" type="text" formControlName="uye1" autocomplete="off" />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div>
+              <label for="uye2">Komisyon üyesi 2 (isteğe bağlı)</label>
+              <input id="uye2" type="text" formControlName="uye2" autocomplete="off" />
+            </div>
+            <div>
+              <label for="uye3">Komisyon üyesi 3 (isteğe bağlı)</label>
+              <input id="uye3" type="text" formControlName="uye3" autocomplete="off" />
+            </div>
+          </div>
+
+          <label for="muayeneYeri">Muayene yeri (isteğe bağlı)</label>
+          <input
+            id="muayeneYeri"
+            type="text"
+            placeholder="Örn. işyerinde"
+            formControlName="muayeneYeri"
+            autocomplete="off"
+          />
+
+          <div class="form-row">
+            <div>
+              <label for="muayeneBaslangic">Muayene başlangıç tarihi</label>
+              <input id="muayeneBaslangic" type="date" formControlName="muayeneBaslangic" />
+              @if (formErrors()['muayeneBaslangic']) {
+                <p class="field-error">{{ formErrors()['muayeneBaslangic'] }}</p>
+              }
+            </div>
+            <div>
+              <label for="muayeneBitis">Muayene bitiş tarihi</label>
+              <input id="muayeneBitis" type="date" formControlName="muayeneBitis" />
+              @if (formErrors()['muayeneBitis']) {
+                <p class="field-error">{{ formErrors()['muayeneBitis'] }}</p>
+              }
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div>
+              <label for="itibariBitisTarihi">İtibari bitiş tarihi</label>
+              <input id="itibariBitisTarihi" type="date" formControlName="itibariBitisTarihi" />
+              @if (formErrors()['itibariBitisTarihi']) {
+                <p class="field-error">{{ formErrors()['itibariBitisTarihi'] }}</p>
+              }
+            </div>
+            <div>
+              <label for="tutanakTarihi">Tarih</label>
+              <input id="tutanakTarihi" type="date" formControlName="tutanakTarihi" />
+              @if (formErrors()['tutanakTarihi']) {
+                <p class="field-error">{{ formErrors()['tutanakTarihi'] }}</p>
+              }
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div>
+              <label for="onayMakami">Onay makamı (isteğe bağlı)</label>
+              <input id="onayMakami" type="text" formControlName="onayMakami" autocomplete="off" />
+            </div>
+            <div>
+              <label for="nushaSayisi">Nüsha sayısı</label>
+              <input
+                id="nushaSayisi"
+                type="text"
+                inputmode="numeric"
+                placeholder="Örn. 3"
+                formControlName="nushaSayisi"
+                autocomplete="off"
+              />
+              @if (formErrors()['nushaSayisi']) {
+                <p class="field-error">{{ formErrors()['nushaSayisi'] }}</p>
+              }
+            </div>
+          </div>
+
+          <label for="ancakNotu">ANCAK notu (isteğe bağlı)</label>
+          <textarea id="ancakNotu" rows="3" formControlName="ancakNotu"></textarea>
+
+          <label for="komisyonGorusleri">Komisyon görüşleri (isteğe bağlı)</label>
+          <textarea id="komisyonGorusleri" rows="3" formControlName="komisyonGorusleri"></textarea>
+        </form>
+        <footer class="modal-footer">
+          <button type="button" class="action" (click)="closeModal()">İptal</button>
+          <button type="button" class="action action--primary" (click)="submitForm()">
+            Kaydet
+          </button>
+        </footer>
+      } @else {
+        <div class="modal-body">
+          <p class="modal-hint">Seçili tutanak kalıcı olarak silinecek. Onaylıyor musunuz?</p>
+        </div>
+        <footer class="modal-footer">
+          <button type="button" class="action" (click)="closeModal()">İptal</button>
+          <button type="button" class="action action--primary" (click)="confirmDelete()">
+            Seçili tutanağı sil
+          </button>
+        </footer>
+      }
+    </div>
+  </div>
+}

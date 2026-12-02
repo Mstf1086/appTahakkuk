@@ -48,6 +48,15 @@ export const routes: Routes = [
         title: 'Hizmet İşleri Kabul Teklif Belgesi | Tahakkuk',
       },
       {
+        path: 'modules/tutanak/:recordNumber/:contractId/:belgeId',
+        canActivate: [hiktbContractGuard],
+        loadComponent: () =>
+          import('./features/modules/hiktb-tutanak/tutanak.component').then(
+            (m) => m.TutanakComponent,
+          ),
+        title: 'Hizmet İşleri Kabul Tutanağı | Tahakkuk',
+      },
+      {
         path: 'profile',
         canActivate: [authGuard],
         loadComponent: () =>

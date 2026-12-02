@@ -26,8 +26,9 @@ Hesaplama** modülü ise misafirler tarafından da giriş yapılmadan kullanıla
   kullanıcılara gösterilir; oturum yoksa `/login?returnUrl=...` adresine yönlendirilir.
 - **Misafir erişimi**: `/` (varsayılan sayfa) ve `/anasayfa` misafirlere açıktır; anasayfada
   modül kartları görünür, giriş bağlantısı üst menüde bulunur. `/modules/damga-vergisi-modulu`,
-  `/modules/dosya`, `/modules/sozlesme/:recordNumber` ve
-  `/modules/hiktb/:recordNumber/:contractId` de herkese açıktır; modüller shell içinde
+  `/modules/dosya`, `/modules/sozlesme/:recordNumber`,
+  `/modules/hiktb/:recordNumber/:contractId` ve
+  `/modules/tutanak/:recordNumber/:contractId/:belgeId` de herkese açıktır; modüller shell içinde
   açıldığı için üst menü ve footer
   misafirler için de görünür.
 - **Modül kategorileri**: anasayfada **Ana Modüller** (Dosya Modülü, altında Sözleşme Modülü
@@ -174,8 +175,10 @@ kapsamı yalnızca uygulamanın oluşturduğu dosyalara erişir; kullanıcının
 okunmaz. Bağlantı bilgisi (hesap e-postası, klasör kimliği, bağlantı tarihi; token değil) hem
 Firestore'daki `kullanıcılar/{uid}` belgesine hem de aynı tarayıcıda hızlı geri yükleme için
 `localStorage` üzerine yazılır. Erişim token'ı hiçbir zaman saklanmaz; sayfa yenilendiğinde veya
-yeni bir cihazda giriş yapıldığında mevcut izinle sessizce yenilenir. Google oturumu/izni
-olmayan bir tarayıcıda ilk bağlantıda onay penceresi açılması gerekir. Elle "Bağlantıyı kaldır"
+yeni bir cihazda giriş yapıldığında mevcut izinle sessizce yenilenir — giriş sonrası bu yenileme
+yapılamazsa onay penceresi açılmaz, kullanıcı modüllerdeki **"Google Drive'a bağlan"** düğmesiyle
+bağlantıyı kendisi kurar. Onay penceresi yalnızca ilk bağlantıda (bağlantı kaydı yoksa) açılır.
+Elle "Bağlantıyı kaldır"
 yapıldığında Firestore kaydı ve yerel kayıt silinir; çıkışta (elle veya 30 dakika işlem
 yapılmaması sonrası otomatik) yalnızca yerel kayıt korunur, Drive bağlantı durumu sıfırlanır.
 
@@ -227,6 +230,9 @@ Uygulamada:
 - `/modules/hiktb/:recordNumber/:contractId` → Hizmet İşleri Kabul Teklif Belgesi modülü; yalnızca
   türü "hizmet" olan dosya kaydının sözleşme listesindeki "Belge Aç" düğmesiyle açılır, ilgili
   sözleşmeye bağlıdır (adres ve guard üzerinden doğrulanır; menülerde listelenmez).
+- `/modules/tutanak/:recordNumber/:contractId/:belgeId` → Hizmet İşleri Kabul Tutanağı modülü;
+  bir kabul teklif belgesine bağlıdır, HİKTB listesindeki "Tutanak Aç" düğmesiyle açılır
+  (menülerde listelenmez).
 - `/profile` → giriş yapmış kullanıcıların profil bilgileri (korumalı; menüde yalnızca giriş
   yapmışlara görünür).
 - `/policy` → gizlilik politikası (herkese açık; OAuth doğrulamasında kullanılan adres).
@@ -349,7 +355,8 @@ src/
   22A/22B/22C), alım tarihi ve isteğe bağlı açıklama.
 - **Otomatik Drive senkronizasyonu**: Bağlantı kurulduğunda Drive'daki **dosyalar** tablosunun
   veri satırları otomatik yüklenir (aynı kayıt iki kez eklenmez; erişim token'ı sayfa
-  yenilemesiyle kaybolduğu için servis izni sessizce yeniler, `prompt: 'none'`). Kayıt
+  yenilemesiyle kaybolduğu için servis izni sessizce yeniler, `prompt: 'none'` — sessiz yenileme
+  olmazsa onay penceresi açılmaz, "Google Drive'a bağlan" düğmesi görünür). Kayıt
   eklendiğinde, düzenlendiğinde veya silindiğinde tablo **baştan yazılır**: `tahakkuk.web.app`
   klasöründe (yoksa oluşturulur) tablo içeriği temizlenir, başlık satırı ve tüm kayıtlar
   güncel haliyle yazılır — böylece silinen kayıtlar tabloda geride kalmaz. Sessiz yenileme
@@ -425,6 +432,44 @@ düzenlemek için; erişim yalnızca Sözleşme Modülü listesindeki **"Belge A
   **hizmet işleri kabul teklif belgeleri** tablosu otomatik yüklenir; belge eklendiğinde,
   güncellendiğinde veya silindiğinde tablo başlık satırıyla **baştan yazılır**. Tablolar
   okunurken liste yerinde "Yükleniyor…" göstergesi belirir.
+- **Tutanak Aç**: her belge satırındaki **"Tutanak Aç"** düğmesi o belgeye bağlı kabul
+  tutanağını açar (aşağıdaki modül).
+
+### Hizmet İşleri Kabul Tutanağı (`/modules/tutanak/:recordNumber/:contractId/:belgeId`)
+
+Bir kabul teklif belgesine bağlı kabul tutanağı (KİK057.0/H) düzenlemek için; erişim HİKTB
+listesindeki **"Tutanak Aç"** düğmesiyledir:
+
+- **Erişim kuralı**: dosya kaydı ve sözleşme teklif belgesiyle aynı kuralla doğrulanır; adres
+  geçersizse kullanıcı yönlendirilir. Tutanağın bağlı olduğu teklif belgesi Drive'daki
+  **hizmet işleri kabul teklif belgeleri** tablosundan çözümlenir; bulunamazsa modül uyarı
+  gösterir ve **"Belgeye dön"** düğmesi HİKTB modülüne geri götürür.
+- **Tutanak listesi**: bağlı belgeye kayıtlı tutanaklar tablo halinde listelenir (TUTANAK ID,
+  BELGE ID, komisyon başkanı, muayene tarihleri).
+- **Tutanak görüntüleme (resmî form düzeni)**: **"Tutanak göster"** düğmesi tutanağı ayrı
+  pencerede, `docs/HİZMET İŞLERİ KABUL TUTANAĞI.doc` (Standart Form KİK057.0/H) düzenine uygun
+  gösterir: resmî formdaki iki sütunlu etiket/değer tablosu — alan adları formdan birebir
+  alınmıştır (ör. `Sözleşmeye göre işin süresi(takvim günü):`) — sözleşme karşı tarafı,
+  makam oluru tarihi, MUAYENE VE KABUL KOMİSYONU (başkan ve üyeler), bildirim cümlesi,
+  "Yapılan işin sözleşme ve eklerine uygun…" tespiti, **ANCAK(1)** bloğu, **SONUÇ** paragrafı
+  (itibari bitiş tarihi, onay makamı, nüsha sayısı), `Tarih:` satırı, komisyon ve yüklenici
+  imza kolonları, komisyon görüşleri kutusu, (1) dipnotu ve "Standart Form KİK057.0/H / Hizmet
+  İşleri Kabul Tutanağı" alt bilgisi. Belirlenemeyen alanlar resmî formdaki gibi noktalı
+  çizgiyle gösterilir.
+- **Yazdırma (A4 raporu)**: **"Yazdır"** düğmesi yalnızca açık tutanağı yazdırır; uygulama
+  kabuğu ve pencere başlık/altlığı hariç tutulur, çıktı siyah metin/çizgiyle A4 dikey tek sayfa
+  olarak yazdırılır (alan satırları, komisyon, ANCAK, imza blokları ve görüşler kutusu
+  `break-inside: avoid` ile sayfa sonunda bölünmez).
+- **Tutanak ID**: `HİKTUT-000001` biçiminde benzersiz kimlik alır; sıralama ve tekilleştirme bu
+  kimliğe göre yapılır.
+- **Tutanak formu**: teklif belgesinden işin adı, yüklenici, sözleşme tarihi/bedeli, süre ve
+  bitirilme tarihleri öndoldurulur; sözleşme karşı tarafı, makam oluru tarihi, komisyon
+  başkanı/üyeleri, muayene yeri ve tarih aralığı, ANCAK notu, itibari bitiş tarihi, onay
+  makamı, nüsha sayısı, tarih ve komisyon görüşleri doldurulur. Zorunlu alanlar boşsa form
+  altında Türkçe hata gösterilir.
+- **Otomatik Drive senkronizasyonu**: modül açıldığında Drive'daki
+  **hizmet işleri kabul tutanakları** tablosu otomatik yüklenir; tutanak eklendiğinde,
+  güncellendiğinde veya silindiğinde tablo başlık satırıyla **baştan yazılır**.
 
 ### Biçimler
 

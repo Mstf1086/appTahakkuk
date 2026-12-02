@@ -54,3 +54,6 @@ Thumbs.db
 
 # Kimi Code CLI session dizini
 .kimi-code/
+
+# SkySQL CA zinciri (genel sertifika, yerel)
+globalsignrootca.pem

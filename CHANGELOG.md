@@ -7,6 +7,36 @@ sürümler [Semantic Versioning](https://semver.org/lang/tr/) kurallarına uyar.
 son bileşeni bir artırılır (`0.0.1` → `0.0.2`); `0.0` (major.minor) kısmı yalnızca proje sahibi
 istediğinde değiştirilir.
 
+## [0.0.35] - 2026-12-02
+
+### Değiştirilen
+
+- **Ctrl+F5 sonrası açılan Google yetkilendirme penceresi kaldırıldı**: giriş sonrası
+  `connectAfterSignIn()` bağlantı kaydı varsa artık yalnızca sessiz token yenileme
+  (`prompt: 'none'`) dener; sessiz yenileme olmazsa (Google oturumu yok/izin kaldırılmış)
+  onay penceresi açılmaz — kullanıcı modüllerdeki **"Google Drive'a bağlan"** düğmesiyle
+  bağlantıyı kendi isteğiyle kurar. Etkileşimli onay penceresi yalnızca ilk bağlantıda
+  (bağlantı kaydı yoksa) açılır. Firebase oturumu zaten tarayıcıda kalıcı olduğundan
+  sayfa yenilemede tekrar giriş istenmez.
+
+## [0.0.34] - 2026-12-02
+
+### Eklenen
+
+- **Hizmet İşleri Kabul Tutanağı modülü** (`/modules/tutanak/:recordNumber/:contractId/:belgeId`,
+  `hiktb-contractGuard` ile korumalı, herkese açık): kabul teklif belgesine bağlı tutanak
+  düzenlemek için; `docs/HİZMET İŞLERİ KABUL TUTANAĞI.doc` (Standart Form KİK057.0/H) düzenine
+  uygun belge görünümü. Resmî formdaki 9 alanlı etiket/değer tablosu, sözleşme karşı tarafı,
+  makam oluru, MUAYENE VE KABUL KOMİSYONU (başkan + 3 üye), ANCAK(1) bloğu, SONUÇ paragrafı,
+  nüsha sayısı, tarih ve imza alanları resmî metinle birebir; tutanaklar Drive'daki
+  "hizmet işleri kabul tutanakları" tablosuna tam yeniden yazma ile aynalanır, modül açılışında
+  otomatik yüklenir. HİKTB listesindeki **"Tutanak Aç"** düğmesi bir belgenin tutanağına gider.
+  **"Yazdır"** yalnızca açık tutanağı A4 dikey tek sayfa olarak yazdırır (siyah metin/çizgiler,
+  alan satırları ve komisyon/imza blokları sayfa sonunda bölünmez).
+- **`.env.example`** şablonuna MariaDB (SkySQL serverless) bağlantı anahtarları eklendi:
+  `MARIADB_HOST`, `MARIADB_PORT`, `MARIADB_USER`, `MARIADB_PASSWORD`, `MARIADB_CA_CHAIN`
+  (değerler yalnızca yereldeki `.env` dosyasında tutulur, depoya işlenmez).
+
 ## [0.0.31] - 2026-11-27
 
 ### Eklenen

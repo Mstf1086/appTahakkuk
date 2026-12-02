@@ -153,6 +153,24 @@ body:has(.belge-doc) .belge-doc__title {
     break-inside: avoid;
   }
 
+  /* KİK057.0/H tutanak blokları: komisyon listesi, ANCAK notu, imza kolonları ve
+     komisyon görüşleri kutusu resmî form görünümünde ve bölünmeden yazdırılır. */
+  body:has(.belge-doc) .belge-doc__komisyon,
+  body:has(.belge-doc) .belge-doc__ancak,
+  body:has(.belge-doc) .belge-doc__pair,
+  body:has(.belge-doc) .belge-doc__note-box {
+    break-inside: avoid;
+  }
+
+  body:has(.belge-doc) .belge-doc__note-box {
+    border-color: #000000;
+  }
+
+  body:has(.belge-doc) .belge-doc__footnote-head {
+    color: #000000;
+    font-size: 9pt;
+  }
+
   body:has(.belge-doc) .belge-doc__form:first-of-type {
     border-top-color: #000000;
   }

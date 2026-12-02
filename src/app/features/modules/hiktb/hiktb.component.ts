@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AuthService } from '../../../core/auth.service';
 import { ErrorLogger } from '../../../core/error-logger';
@@ -37,6 +37,7 @@ type ModalMode = 'closed' | 'belge' | 'form' | 'delete';
 })
 export class HiktbComponent {
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly formBuilder = inject(FormBuilder);
   private readonly authService = inject(AuthService);
   private readonly seoService = inject(SeoService);
@@ -178,6 +179,16 @@ export class HiktbComponent {
   showBelge(id: string): void {
     this.shownBelgeId.set(id);
     this.modal.set('belge');
+  }
+
+  // Belgeye bağlı kabul tutanağını açar; tutanaklar ayrı modülde yönetilir.
+  openTutanak(belge: HiktbRecord): void {
+    void this.router.navigate([
+      '/modules/tutanak',
+      belge.recordNumber,
+      belge.contractId,
+      belge.belgeId,
+    ]);
   }
 
   openEditBelge(): void {
