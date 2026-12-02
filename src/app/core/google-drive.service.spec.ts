@@ -235,6 +235,38 @@ describe('GoogleDriveService', () => {
     expect(service.status()).toBe('linked');
   });
 
+  it('sessiz yenileme başarısızsa connectAfterSignIn onay penceresi açmaz', async () => {
+    localStorage.setItem(
+      'tahakkuk.driveLink',
+      JSON.stringify({
+        uid: 'u1',
+        email: 'drive@gmail.com',
+        folderName: 'tahakkuk.web.app',
+        folderId: 'folder1',
+        folderUrl: 'https://drive.google.com/drive/folders/folder1',
+        connectedAt: '2026-11-12T10:00:00.000Z',
+      }),
+    );
+    const promptSpy = vi.fn();
+    // Sessiz yenileme (prompt: 'none') hata döner: GIS oturumu/izni yok.
+    initTokenClient.mockImplementationOnce(
+      (config: { callback: (response: { access_token?: string }) => void }) => ({
+        requestAccessToken: vi.fn((overrides?: { prompt?: string }) => {
+          promptSpy(overrides?.prompt);
+          config.callback({});
+        }),
+      }),
+    );
+
+    const service = createService();
+
+    await service.connectAfterSignIn();
+
+    expect(promptSpy).toHaveBeenCalledWith('none');
+    expect(promptSpy).not.toHaveBeenCalledWith('consent');
+    expect(service.hasSessionToken()).toBe(false);
+  });
+
   it('bağlantı kaydı yokken connectAfterSignIn etkileşimli bağlantı kurar', async () => {
     const service = createService();
 

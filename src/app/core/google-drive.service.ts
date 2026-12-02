@@ -203,8 +203,10 @@ export class GoogleDriveService {
     return info;
   }
 
-  // Oturum açıldığında çağrılır: bağlantı kaydı varsa izni sessizce yeniler (her seferinde
-  // Google penceresi açılmaz), kayıt yoksa ilk kez için etkileşimli bağlantı kurar.
+  // Oturum açıldığında çağrılır: bağlantı kaydı varsa izni sessizce yeniler (Google penceresi
+  // açılmaz), sessiz yenileme olmazsa onay penceresi AÇILMAZ — kullanıcı modüllerdeki
+  // "Google Drive'a bağlan" düğmesiyle bağlantıyı kendisi kurar. Kayıt yoksa (ilgili ilk
+  // bağlantı) tek seferlik etkileşimli bağlantı açılır.
   async connectAfterSignIn(): Promise<void> {
     const user = this.auth.user();
     if (!user || this.busySignal() || this.accessTokenSignal() !== null) {
@@ -215,10 +217,9 @@ export class GoogleDriveService {
       return;
     }
     if (await this.loadLink(user.uid)) {
-      // Kayıt var: yalnızca bellek içi token'ı sessizce yenilemeyi dener.
-      if (await this.silentConnect()) {
-        return;
-      }
+      // Kayıt var: yalnızca bellek içi token'ı sessizce yeniler; olmazsa bağlanma düğmesi bekler.
+      await this.silentConnect();
+      return;
     }
     await this.connect();
   }
