@@ -57,6 +57,15 @@ export const routes: Routes = [
         title: 'Hizmet İşleri Kabul Tutanağı | Tahakkuk',
       },
       {
+        path: 'modules/hakedis/:recordNumber/:contractId/:belgeId/:tutanakId',
+        canActivate: [hiktbContractGuard],
+        loadComponent: () =>
+          import('./features/modules/hakedis/hakedis.component').then(
+            (m) => m.HakedisComponent,
+          ),
+        title: 'Hakediş Raporu | Tahakkuk',
+      },
+      {
         path: 'profile',
         canActivate: [authGuard],
         loadComponent: () =>

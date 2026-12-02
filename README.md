@@ -28,7 +28,9 @@ Hesaplama** modülü ise misafirler tarafından da giriş yapılmadan kullanıla
   modül kartları görünür, giriş bağlantısı üst menüde bulunur. `/modules/damga-vergisi-modulu`,
   `/modules/dosya`, `/modules/sozlesme/:recordNumber`,
   `/modules/hiktb/:recordNumber/:contractId` ve
-  `/modules/tutanak/:recordNumber/:contractId/:belgeId` de herkese açıktır; modüller shell içinde
+  `/modules/tutanak/:recordNumber/:contractId/:belgeId` ve
+  `/modules/hakedis/:recordNumber/:contractId/:belgeId/:tutanakId` de herkese açıktır; modüller
+  shell içinde
   açıldığı için üst menü ve footer
   misafirler için de görünür.
 - **Modül kategorileri**: anasayfada **Ana Modüller** (Dosya Modülü, altında Sözleşme Modülü
@@ -232,6 +234,9 @@ Uygulamada:
   sözleşmeye bağlıdır (adres ve guard üzerinden doğrulanır; menülerde listelenmez).
 - `/modules/tutanak/:recordNumber/:contractId/:belgeId` → Hizmet İşleri Kabul Tutanağı modülü;
   bir kabul teklif belgesine bağlıdır, HİKTB listesindeki "Tutanak Aç" düğmesiyle açılır
+  (menülerde listelenmez).
+- `/modules/hakedis/:recordNumber/:contractId/:belgeId/:tutanakId` → Hakediş Raporu modülü;
+  bir kabul tutanağına bağlıdır, Tutanak listesindeki "Hakediş Aç" düğmesiyle açılır
   (menülerde listelenmez).
 - `/profile` → giriş yapmış kullanıcıların profil bilgileri (korumalı; menüde yalnızca giriş
   yapmışlara görünür).
@@ -470,6 +475,40 @@ listesindeki **"Tutanak Aç"** düğmesiyledir:
 - **Otomatik Drive senkronizasyonu**: modül açıldığında Drive'daki
   **hizmet işleri kabul tutanakları** tablosu otomatik yüklenir; tutanak eklendiğinde,
   güncellendiğinde veya silindiğinde tablo başlık satırıyla **baştan yazılır**.
+- **Hakediş Aç**: her tutanak satırındaki **"Hakediş Aç"** düğmesi o tutanağa bağlı hakediş
+  raporunu açar (aşağıdaki modül).
+
+### Hakediş Raporu (`/modules/hakedis/:recordNumber/:contractId/:belgeId/:tutanakId`)
+
+Bir kabul tutanağına bağlı hakediş raporu (KİK hakediş düzeni) düzenlemek için; erişim Tutanak
+modülü listesindeki **"Hakediş Aç"** düğmesiyledir:
+
+- **Bağlantı**: tutanak Drive'daki **hizmet işleri kabul tutanakları** tablosundan çözümlenir;
+  bulunamazsa modül uyarı gösterir ve **"Tutanağa dön"** düğmesi Tutanak modülüne geri götürür.
+  Raporun hakediş dönemi, belge adı, komisyon başkanı, bu hakediş bedeli ve net ödenecek tutarı
+  listede görünür; yeni raporda tutanağın diğer raporlarının toplamı "önceki hakedişler"
+  alanına otomatik önerilir.
+- **Rapor görüntüleme (hakediş düzeni)**: **"Rapor göster"** düğmesi raporu ayrı pencerede
+  standart KİK hakediş raporu düzeninde gösterir: tutanağa bağlı sözleşme/bilgi tablosu (işin
+  adı, yüklenici, sözleşme tarihi/bedeli, iş bitirme tarihi, hakediş dönemi) ve hesap tablosu —
+  bu hakediş bedeli (KDV hariç), önceki hakedişler toplamı, kümülatif iş bedeli, KDV (oranı ve
+  tutarı), KDV dahil hakediş bedeli, stopaj (oranı ve tutarı), bind 5 (0,948%) damga vergisi,
+  avans mahsubu ve **ödenecek net tutar**; ardından tarih, komisyon ve yüklenici imza kolonları
+  ve "Standart Form Hakediş Raporu" alt bilgisi. Tutarlar `555.555,00` biçimindedir (₺ simgesi
+  yok).
+- **Yazdırma (A4 raporu)**: **"Yazdır"** düğmesi yalnızca açık raporu yazdırır; uygulama
+  kabuğu ve pencere başlık/altlığı hariç tutulur, çıktı siyah metin/çizgiyle A4 dikey tek sayfa
+  olarak yazdırılır (hesap tablosunun satırları ve imza kolonları `break-inside: avoid` ile
+  bölünmez).
+- **Hakediş ID**: `HKD-000001` biçiminde benzersiz kimlik alır; sıralama ve tekilleştirme bu
+  kimliğe göre yapılır.
+- **Rapor formu**: hakediş no, dönem başlangıç/bitiş, bu hakediş bedeli (zorunlu), önceki
+  hakedişler toplamı, KDV oranı (%20 varsayılan), stopaj oranı (%20 varsayılan), avans mahsubu,
+  rapor tarihi (tutanak tarihinden öndoldurulur) ve açıklama. Zorunlu alanlar boşsa form
+  altında Türkçe hata gösterilir.
+- **Otomatik Drive senkronizasyonu**: modül açıldığında Drive'daki **hakediş raporları**
+  tablosu otomatik yüklenir; rapor eklendiğinde, güncellendiğinde veya silindiğinde tablo
+  başlık satırıyla **baştan yazılır**.
 
 ### Biçimler
 

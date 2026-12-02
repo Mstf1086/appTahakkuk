@@ -1,0 +1,421 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <h1>Hakediş Raporu</h1>
+      <p class="subtitle">
+        Kabul tutanağına bağlı hakediş raporu; kayıtlar Google Drive'daki "hakediş raporları"
+        tablosuna otomatik yazılır.
+      </p>
+    </div>
+    @if (!user()) {
+      <p class="guest-note">
+        Raporları görüntülemek ve kaydetmek için
+        <a routerLink="/login" [queryParams]="{ returnUrl: '/modules/dosya' }">giriş yapın</a>.
+      </p>
+    }
+  </header>
+
+  @if (record(); as record) {
+    <section class="record-panel">
+      <div class="record-panel-head">
+        <span class="badge badge--drive">Dosya: {{ record.recordNumber }}</span>
+        <h2>{{ record.isinAdi }}</h2>
+      </div>
+    </section>
+  } @else {
+    <p class="empty-state">
+      Bu adres bir dosya kaydına işaret etmiyor. Dosya Modülü'nden bir kayıt için
+      "Sözleşme Aç" düğmesini kullanın.
+    </p>
+  }
+
+  @if (tutanak(); as tutanak) {
+    <section class="record-panel">
+      <div class="record-panel-head">
+        <span class="badge">Tutanak: {{ tutanak.tutanakId }}</span>
+        <span class="badge">Belge: {{ tutanak.belgeId }}</span>
+        <button type="button" class="action action--small" (click)="backToTutanak()">
+          Tutanağa dön
+        </button>
+      </div>
+      <dl class="record-meta">
+        <div>
+          <dt>TUTANAK ID</dt>
+          <dd>{{ tutanak.tutanakId }}</dd>
+        </div>
+        <div>
+          <dt>SÖZLEŞME ID</dt>
+          <dd>{{ tutanak.contractId }}</dd>
+        </div>
+        <div>
+          <dt>Yüklenici</dt>
+          <dd>{{ tutanak.yukleniciAdi }}</dd>
+        </div>
+        <div>
+          <dt>İtibari bitiş tarihi</dt>
+          <dd>{{ tarih(tutanak.itibariBitisTarihi) }}</dd>
+        </div>
+      </dl>
+    </section>
+  } @else if (contract()) {
+    <p class="empty-state">
+      Bu adres bir kabul tutanağına işaret etmiyor. Hizmet İşleri Kabul Tutanağı modülünden bir
+      tutanak için "Hakediş Aç" düğmesini kullanın.
+    </p>
+  }
+
+  @if (drive.error(); as driveError) {
+    <p class="form-error">{{ driveError }}</p>
+  } @else if (saveError(); as saveErrorText) {
+    <p class="form-error">{{ saveErrorText }}</p>
+  } @else if (saveMessage(); as saveMessageText) {
+    <p class="form-success">{{ saveMessageText }}</p>
+  } @else {
+    <p class="form-status form-status--idle">Bilgi mesajı burada görünür.</p>
+  }
+
+  @if (user() && tutanak()) {
+    <div class="menu-bar">
+      <button
+        type="button"
+        class="action action--primary"
+        (click)="openNewRapor()"
+        [disabled]="loading()"
+      >
+        Yeni rapor
+      </button>
+      <button
+        type="button"
+        class="action"
+        (click)="openEditRapor()"
+        [disabled]="loading() || !shownRapor()"
+      >
+        Düzenle
+      </button>
+      <button
+        type="button"
+        class="action"
+        (click)="openDeleteModal()"
+        [disabled]="loading() || !shownRapor()"
+      >
+        Sil
+      </button>
+      @if (!drive.isLinked() || !drive.hasSessionToken()) {
+        <button type="button" class="action" (click)="loadFromDrive()" [disabled]="loading()">
+          Google Drive'a bağlan
+        </button>
+      }
+    </div>
+
+    @if (loading()) {
+      <p class="loading-state"><span class="spinner" aria-hidden="true"></span> Yükleniyor…</p>
+    } @else if (raporlar().length === 0) {
+      <p class="empty-state">Bu tutanağa ait rapor yok. "Yeni rapor" ile ekleyin.</p>
+    } @else {
+      <div class="table-wrap">
+        <table class="records">
+          <thead>
+            <tr>
+              <th scope="col">HAKEDİŞ ID</th>
+              <th scope="col">Hakediş no</th>
+              <th scope="col">Dönem</th>
+              <th scope="col">Bu hakediş bedeli</th>
+              <th scope="col">Net ödenecek</th>
+              <th scope="col">İşlem</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (rapor of raporlar(); track rapor.id) {
+              <tr [class.records__row--shown]="rapor.id === shownRaporId()">
+                <td>{{ rapor.raporId }}</td>
+                <td>{{ rapor.hakedisNo }}</td>
+                <td>
+                  {{ tarih(rapor.donemBaslangic) }} — {{ tarih(rapor.donemBitis) }}
+                </td>
+                <td>{{ formatTutarLabel(rapor.buHakedisBedeli) }}</td>
+                <td>{{ tutar(hesap(rapor).netOdenecek) }}</td>
+                <td>
+                  <button
+                    type="button"
+                    class="action action--small"
+                    (click)="showRapor(rapor.id)"
+                  >
+                    Rapor göster
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+</section>
+
+@if (modal() !== 'closed' && tutanak(); as tutanak) {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div
+      class="modal"
+      [class.modal--wide]="modal() === 'rapor'"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-label]="modalTitle()"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="modal-header">
+        <h2>{{ modalTitle() }}</h2>
+        <button type="button" class="modal-close" (click)="closeModal()" aria-label="Kapat">
+          &times;
+        </button>
+      </header>
+
+      @if (modal() === 'rapor') {
+        @if (shownRapor(); as rapor) {
+          <div class="modal-body">
+            <article class="belge-doc">
+              <h3 class="belge-doc__title">HAKEDİŞ RAPORU</h3>
+              <p class="belge-doc__ids">
+                Hakediş No: {{ rapor.hakedisNo }} — Tutanak No: {{ rapor.tutanakId }} — Belge No:
+                {{ rapor.belgeId }} — Dosya No: {{ rapor.recordNumber }} — Sözleşme No:
+                {{ rapor.contractId }}
+              </p>
+
+              <table class="belge-doc__fields">
+                <tbody>
+                  <tr>
+                    <th scope="row">İşin adı:</th>
+                    <td>{{ belge()?.isinAdi ?? '…………………………' }}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Yüklenicinin adı/ticari unvanı:</th>
+                    <td>{{ tutanak.yukleniciAdi }}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Sözleşme tarihi:</th>
+                    <td>{{ tarih(tutanak.sozlesmeTarihi) }}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Sözleşme bedeli:</th>
+                    <td>{{ formatTutarLabel(tutanak.sozlesmeBedeli) }}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">İşin bitirildiği tarihi:</th>
+                    <td>{{ tarih(tutanak.isinBitirildigiTarih) }}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Hakediş dönemi:</th>
+                    <td>{{ tarih(rapor.donemBaslangic) }} — {{ tarih(rapor.donemBitis) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <table class="belge-doc__hesap">
+                <tbody>
+                  <tr>
+                    <th scope="row">Bu hakediş bedeli (KDV hariç)</th>
+                    <td>{{ tutar(hesap(rapor).buHakedisBedeli) }}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Önceki hakedişler toplamı</th>
+                    <td>{{ tutar(hesap(rapor).oncekiHakedisToplami) }}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Kümülatif iş bedeli</th>
+                    <td>{{ tutar(hesap(rapor).kumulatifIsBedeli) }}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">KDV ({{ orani(rapor.kdvOrani) }})</th>
+                    <td>{{ tutar(hesap(rapor).kdvTutari) }}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">KDV dahil hakediş bedeli</th>
+                    <td>{{ tutar(hesap(rapor).kdvDahilBedel) }}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Stopaj ({{ orani(rapor.stopajOrani) }})</th>
+                    <td>- {{ tutar(hesap(rapor).stopajTutari) }}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Damga vergisi ({{ damgaOrani() }})</th>
+                    <td>- {{ tutar(hesap(rapor).damgaVergisi) }}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Avans mahsubu</th>
+                    <td>- {{ tutar(hesap(rapor).avansMahsubu) }}</td>
+                  </tr>
+                  <tr class="belge-doc__hesap--net">
+                    <th scope="row">Ödenecek net tutar</th>
+                    <td>{{ tutar(hesap(rapor).netOdenecek) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+
+              @if (rapor.aciklama.trim()) {
+                <p class="belge-doc__text">Açıklama: {{ rapor.aciklama }}</p>
+              }
+              <p class="belge-doc__date">Tarih: {{ tarih(rapor.raporTarihi) }}</p>
+              <div class="belge-doc__pair">
+                <div class="belge-doc__pair-col">
+                  <p class="belge-doc__sign-head">MUAYENE VE KABUL KOMİSYONU</p>
+                  <p>Başkanın adı, soyadı ve imzası:</p>
+                  <p class="belge-doc__sign-value">{{ tutanak.baskan }}</p>
+                </div>
+                <div class="belge-doc__pair-col">
+                  <p class="belge-doc__sign-head">Yüklenici</p>
+                  <p>Adı, soyadı veya ticaret unvanı ve imzası:</p>
+                  <p class="belge-doc__sign-value">{{ tutanak.yukleniciAdi }}</p>
+                </div>
+              </div>
+              <p class="belge-doc__form">Standart Form Hakediş Raporu</p>
+            </article>
+          </div>
+          <footer class="modal-footer">
+            <button type="button" class="action" (click)="closeModal()">Kapat</button>
+            <button type="button" class="action action--primary" (click)="printRapor()">
+              Yazdır
+            </button>
+          </footer>
+        } @else {
+          <div class="modal-body">
+            <p class="modal-hint">Rapor bulunamadı.</p>
+          </div>
+          <footer class="modal-footer">
+            <button type="button" class="action action--primary" (click)="closeModal()">Kapat</button>
+          </footer>
+        }
+      } @else if (modal() === 'form') {
+        <form class="modal-body" [formGroup]="form" novalidate>
+          <div class="form-row">
+            <div>
+              <label for="hakedisNo">Hakediş no</label>
+              <input
+                id="hakedisNo"
+                type="text"
+                inputmode="numeric"
+                placeholder="Örn. 1"
+                formControlName="hakedisNo"
+                autocomplete="off"
+              />
+              @if (formErrors()['hakedisNo']) {
+                <p class="field-error">{{ formErrors()['hakedisNo'] }}</p>
+              }
+            </div>
+            <div>
+              <label for="raporTarihi">Rapor tarihi</label>
+              <input id="raporTarihi" type="date" formControlName="raporTarihi" />
+              @if (formErrors()['raporTarihi']) {
+                <p class="field-error">{{ formErrors()['raporTarihi'] }}</p>
+              }
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div>
+              <label for="donemBaslangic">Dönem başlangıcı</label>
+              <input id="donemBaslangic" type="date" formControlName="donemBaslangic" />
+              @if (formErrors()['donemBaslangic']) {
+                <p class="field-error">{{ formErrors()['donemBaslangic'] }}</p>
+              }
+            </div>
+            <div>
+              <label for="donemBitis">Dönem bitişi</label>
+              <input id="donemBitis" type="date" formControlName="donemBitis" />
+              @if (formErrors()['donemBitis']) {
+                <p class="field-error">{{ formErrors()['donemBitis'] }}</p>
+              }
+            </div>
+          </div>
+
+          <label for="buHakedisBedeli">Bu hakediş bedeli (KDV hariç)</label>
+          <input
+            id="buHakedisBedeli"
+            type="text"
+            inputmode="decimal"
+            placeholder="555.555,00"
+            formControlName="buHakedisBedeli"
+            autocomplete="off"
+          />
+          @if (formErrors()['buHakedisBedeli']) {
+            <p class="field-error">{{ formErrors()['buHakedisBedeli'] }}</p>
+          }
+
+          <label for="oncekiHakedisToplami">Önceki hakedişler toplamı (isteğe bağlı)</label>
+          <input
+            id="oncekiHakedisToplami"
+            type="text"
+            inputmode="decimal"
+            placeholder="555.555,00"
+            formControlName="oncekiHakedisToplami"
+            autocomplete="off"
+          />
+          @if (formErrors()['oncekiHakedisToplami']) {
+            <p class="field-error">{{ formErrors()['oncekiHakedisToplami'] }}</p>
+          }
+
+          <div class="form-row">
+            <div>
+              <label for="kdvOrani">KDV oranı (%)</label>
+              <input
+                id="kdvOrani"
+                type="text"
+                inputmode="decimal"
+                placeholder="20"
+                formControlName="kdvOrani"
+                autocomplete="off"
+              />
+              @if (formErrors()['kdvOrani']) {
+                <p class="field-error">{{ formErrors()['kdvOrani'] }}</p>
+              }
+            </div>
+            <div>
+              <label for="stopajOrani">Stopaj oranı (%)</label>
+              <input
+                id="stopajOrani"
+                type="text"
+                inputmode="decimal"
+                placeholder="20"
+                formControlName="stopajOrani"
+                autocomplete="off"
+              />
+              @if (formErrors()['stopajOrani']) {
+                <p class="field-error">{{ formErrors()['stopajOrani'] }}</p>
+              }
+            </div>
+          </div>
+
+          <label for="avansMahsubu">Avans mahsubu (isteğe bağlı)</label>
+          <input
+            id="avansMahsubu"
+            type="text"
+            inputmode="decimal"
+            placeholder="555.555,00"
+            formControlName="avansMahsubu"
+            autocomplete="off"
+          />
+          @if (formErrors()['avansMahsubu']) {
+            <p class="field-error">{{ formErrors()['avansMahsubu'] }}</p>
+          }
+
+          <label for="aciklama">Açıklama (isteğe bağlı)</label>
+          <textarea id="aciklama" rows="3" formControlName="aciklama"></textarea>
+        </form>
+        <footer class="modal-footer">
+          <button type="button" class="action" (click)="closeModal()">İptal</button>
+          <button type="button" class="action action--primary" (click)="submitForm()">
+            Kaydet
+          </button>
+        </footer>
+      } @else {
+        <div class="modal-body">
+          <p class="modal-hint">Seçili rapor kalıcı olarak silinecek. Onaylıyor musunuz?</p>
+        </div>
+        <footer class="modal-footer">
+          <button type="button" class="action" (click)="closeModal()">İptal</button>
+          <button type="button" class="action action--primary" (click)="confirmDelete()">
+            Seçili raporu sil
+          </button>
+        </footer>
+      }
+    </div>
+  </div>
+}

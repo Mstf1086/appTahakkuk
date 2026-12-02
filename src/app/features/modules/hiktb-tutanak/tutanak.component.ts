@@ -268,6 +268,17 @@ export class TutanakComponent {
     ]);
   }
 
+  // Tutanağa bağlı hakediş raporunu açar; raporlar ayrı modülde yönetilir.
+  openHakedis(tutanak: TutanakRecord): void {
+    void this.router.navigate([
+      '/modules/hakedis',
+      tutanak.recordNumber,
+      tutanak.contractId,
+      tutanak.belgeId,
+      tutanak.tutanakId,
+    ]);
+  }
+
   submitForm(): void {
     const raw = this.form.getRawValue();
     const errors = validateTutanakInput(raw);

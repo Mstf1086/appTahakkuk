@@ -7,6 +7,23 @@ sürümler [Semantic Versioning](https://semver.org/lang/tr/) kurallarına uyar.
 son bileşeni bir artırılır (`0.0.1` → `0.0.2`); `0.0` (major.minor) kısmı yalnızca proje sahibi
 istediğinde değiştirilir.
 
+## [0.0.36] - 2026-12-02
+
+### Eklenen
+
+- **Hakediş raporu modülü** (`/modules/hakedis/:recordNumber/:contractId/:belgeId/:tutanakId`):
+  bir kabul tutanağına bağlı hakediş raporu düzenlemek için; erişim Tutanak modülü
+  listesindeki **"Hakediş Aç"** düğmesiyledir. Rapor, standart KİK hakediş düzenini izler:
+  sözleşme/bilgi alanları tutanağa bağlı gelir (işin adı, yüklenici, sözleşme tarihi/bedeli,
+  iş bitirme tarihi, hakediş dönemi); hesap tablosunda bu hakediş bedeli (KDV hariç), önceki
+  hakedişler toplamı, kümülatif iş bedeli, KDV (oranı ve tutarı), KDV dahil bedel,
+  stopaj (oranı ve tutarı), bind 5 (0,948%) damga vergisi, avans mahsubu ve **ödenecek net
+  tutar**; tutarlar `555.555,00` biçiminde, `₺` yok. Kayıtlar Drive'daki
+  **hakediş raporları** tablosuna başlık satırıyla baştan yazılır, modül açılışında otomatik
+  yüklenir; `HKD-000001` kimlikler. **"Yazdır"** yalnızca açık raporu A4 dikey tek sayfa
+  yazdırır (siyah metin/çizgi, hesap satırları ve imza blokları bölünmez), bol olan önceki
+  hakediş toplamı yeni raporda otomatik önerilir.
+
 ## [0.0.35] - 2026-12-02
 
 ### Değiştirilen

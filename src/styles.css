@@ -166,6 +166,25 @@ body:has(.belge-doc) .belge-doc__title {
     border-color: #000000;
   }
 
+  /* KİK hakediş raporu hesap tablosu: satırlar ve net tutar satırı bölünmeden yazdırılır. */
+  body:has(.belge-doc) .belge-doc__hesap {
+    border-color: #000000;
+  }
+
+  body:has(.belge-doc) .belge-doc__hesap tr {
+    break-inside: avoid;
+  }
+
+  body:has(.belge-doc) .belge-doc__hesap th,
+  body:has(.belge-doc) .belge-doc__hesap td {
+    color: #000000;
+  }
+
+  body:has(.belge-doc) .belge-doc__hesap--net th,
+  body:has(.belge-doc) .belge-doc__hesap--net td {
+    border-top-color: #000000;
+  }
+
   body:has(.belge-doc) .belge-doc__footnote-head {
     color: #000000;
     font-size: 9pt;
