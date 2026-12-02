@@ -51,3 +51,6 @@ Thumbs.db
 .kimi-code/api.json
 
 .firebase/
+
+# Kimi Code CLI session dizini
+.kimi-code/
