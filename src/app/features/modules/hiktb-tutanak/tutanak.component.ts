@@ -14,6 +14,7 @@ import { ContractRecord } from '../contracts/contract-record';
 import { formatTarih, formatTutar, parseTutar } from '../../../core/format';
 import { HIKTB_SHEET_HEADERS, HiktbRecord, loadHiktb, sortHiktb } from '../hiktb/hiktb-record';
 import { TutanakService } from './tutanak.service';
+import { BaglantiKontrolService } from '../baglanti-kontrol.service';
 import {
   TutanakInput,
   TutanakRecord,
@@ -43,6 +44,7 @@ export class TutanakComponent {
   private readonly documentsService = inject(DocumentsService);
   readonly db = inject(AppsScriptDbService);
   private readonly tutanakService = inject(TutanakService);
+  private readonly baglanti = inject(BaglantiKontrolService);
 
   readonly user = this.authService.user;
 
@@ -347,10 +349,30 @@ export class TutanakComponent {
     void this.mirrorToDb();
   }
 
-  confirmDelete(): void {
+  // Silme: alt modülde (hakediş) kayıt varsa engellenir.
+  async confirmDelete(): Promise<void> {
     const id = this.selectedId();
     if (!id) {
       return;
+    }
+    const silinen = this.allTutanaklar().find((tutanak) => tutanak.tutanakId === id);
+    if (silinen) {
+      try {
+        const engel = await this.baglanti.silmeEngeliTutanak(
+          silinen.recordNumber,
+          silinen.contractId,
+          silinen.belgeId,
+          silinen.tutanakId,
+        );
+        if (engel) {
+          this.saveMessage.set('');
+          this.saveError.set(engel);
+          this.closeModal();
+          return;
+        }
+      } catch (error) {
+        this.logger.error('Bağlı kayıt kontrolü başarısız', error);
+      }
     }
     const updated = deleteTutanak(this.allTutanaklar(), id);
     if (updated.changed) {

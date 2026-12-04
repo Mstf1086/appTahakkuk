@@ -8,6 +8,7 @@ import { DOCUMENTS_SHEET_NAME } from '../../../core/sheet-names';
 import { SeoService } from '../../../core/seo.service';
 import { formatTarih } from '../../../core/format';
 import { DocumentsService } from './documents.service';
+import { BaglantiKontrolService } from '../baglanti-kontrol.service';
 import {
   DOCUMENT_SHEET_HEADERS,
   DOGRUDAN_TEMIN_USULU_OPTIONS,
@@ -43,6 +44,7 @@ export class DocumentsComponent {
   private readonly logger = inject(ErrorLogger);
   readonly documents = inject(DocumentsService);
   readonly db = inject(AppsScriptDbService);
+  private readonly baglanti = inject(BaglantiKontrolService);
 
   readonly user = this.authService.user;
   readonly records = this.documents.records;
@@ -136,10 +138,7 @@ export class DocumentsComponent {
     }
 
     if (this.modalAction() === 'delete') {
-      this.documents.remove(id);
-      this.modal.set('closed');
-      this.saveError.set('');
-      this.saveMessage.set('Kayıt silindi.');
+      void this.kayitSil(id);
       return;
     }
 
@@ -160,6 +159,33 @@ export class DocumentsComponent {
     this.editingId.set(record.id);
     this.formErrors.set({});
     this.modal.set('form');
+  }
+
+  // Silme: alt modülde (sözleşme) kayıt varsa engellenir; düzenleme her zaman serbesttir.
+  private async kayitSil(id: string): Promise<void> {
+    const record = this.documents.find(id);
+    if (!record?.recordNumber) {
+      this.documents.remove(id);
+      this.modal.set('closed');
+      this.saveError.set('');
+      this.saveMessage.set('Kayıt silindi.');
+      return;
+    }
+    try {
+      const engel = await this.baglanti.silmeEngeliDosya(record.recordNumber);
+      if (engel) {
+        this.modal.set('closed');
+        this.saveMessage.set('');
+        this.saveError.set(engel);
+        return;
+      }
+    } catch (error) {
+      this.logger.error('Bağlı kayıt kontrolü başarısız', error);
+    }
+    this.documents.remove(id);
+    this.modal.set('closed');
+    this.saveError.set('');
+    this.saveMessage.set('Kayıt silindi.');
   }
 
   onUsuluChange(value: string): void {

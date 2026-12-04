@@ -9,6 +9,7 @@ import { SeoService } from '../../../core/seo.service';
 import { DocumentsService } from '../documents/documents.service';
 import { DocumentRecord } from '../documents/document-record';
 import { ContractRecord } from '../contracts/contract-record';
+import { BaglantiKontrolService } from '../baglanti-kontrol.service';
 import { formatTarih, formatTutar, parseTutar } from '../../../core/format';
 import {
   HIKTB_SHEET_HEADERS,
@@ -40,6 +41,7 @@ export class HiktbComponent {
   private readonly seoService = inject(SeoService);
   private readonly logger = inject(ErrorLogger);
   private readonly documentsService = inject(DocumentsService);
+  private readonly baglanti = inject(BaglantiKontrolService);
   readonly db = inject(AppsScriptDbService);
 
   readonly user = this.authService.user;
@@ -283,10 +285,29 @@ export class HiktbComponent {
     void this.mirrorToDb();
   }
 
-  confirmDelete(): void {
+  // Silme: alt modülde (tutanak) kayıt varsa engellenir.
+  async confirmDelete(): Promise<void> {
     const id = this.selectedId();
     if (!id) {
       return;
+    }
+    const silinen = this.allBelgeler().find((belge) => belge.belgeId === id);
+    if (silinen) {
+      try {
+        const engel = await this.baglanti.silmeEngeliBelge(
+          silinen.recordNumber,
+          silinen.contractId,
+          silinen.belgeId,
+        );
+        if (engel) {
+          this.saveMessage.set('');
+          this.saveError.set(engel);
+          this.closeModal();
+          return;
+        }
+      } catch (error) {
+        this.logger.error('Bağlı kayıt kontrolü başarısız', error);
+      }
     }
     const updated = deleteHiktb(this.allBelgeler(), id);
     if (updated.changed) {

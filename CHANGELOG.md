@@ -7,6 +7,16 @@ sürümler [Semantic Versioning](https://semver.org/lang/tr/) kurallarına uyar.
 son bileşeni bir artırılır (`0.0.1` → `0.0.2`); `0.0` (major.minor) kısmı yalnızca proje sahibi
 istediğinde değiştirilir.
 
+## [0.0.51] - 2026-12-04
+
+### Eklenen
+
+- **Modül zinciri silme kuralı**: dosya → sözleşme → HİKTB belgesi → tutanak → hakediş
+  zincirinde bir üst kayıt, alt modülde ona bağlı kayıt varken **silinemez** (örneğin
+  sözleşmesi olan dosya kaydı Dosya Modülünden silinemez). Düzenleme serbest kalır.
+  Yeni `BaglantiKontrolService` silme öncesinde veritabanındaki alt kayıtları kontrol eder
+  ve engel varsa Türkçe bir uyarı gösterir; veritabanına ulaşılamazsa silme engellenmez.
+
 ## [0.0.50] - 2026-12-04
 
 ### Değiştirilen

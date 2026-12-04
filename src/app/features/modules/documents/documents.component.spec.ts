@@ -192,6 +192,33 @@ describe('DocumentsComponent', () => {
     expect(localStorage.getItem(STORAGE_KEY)).toBe('[]');
   });
 
+  it('bağlı sözleşmesi olan dosya kaydı silinemez', async () => {
+    seed([sample]);
+    dbStub.loadSheetRows.mockImplementation(async (...args: unknown[]) =>
+      (args[0] as string) === 'sözleşmeler' ? [['SOZ-000001', 'DOS-000001', 'Firma', '1234567890', '1.000,00', '2026-01-01', '2026-01-02']] : [],
+    );
+    const fixture = TestBed.createComponent(DocumentsComponent);
+    fixture.detectChanges();
+
+    clickButton(fixture, 'Sil');
+    fixture.detectChanges();
+
+    const radio = fixture.nativeElement.querySelector('input[type="radio"]') as HTMLInputElement;
+    radio.click();
+    radio.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    clickButton(fixture, 'Seçili kaydı sil');
+    // Bağlı sözleşme kontrolü asenkron; iki turla beklenir.
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('silinemez');
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]')).toHaveLength(1);
+  });
+
   it('her satırda Sözleşme Aç düğmesi bulunur', () => {
     seed([sample]);
     dbStub.configured = false;

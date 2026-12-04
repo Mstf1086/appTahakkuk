@@ -332,6 +332,11 @@ src/
 
 ## Modüller
 
+Modüller zincir halinde birbirine bağlıdır: **dosya → sözleşme → HİKTB belgesi → tutanak →
+hakediş**. Zincirdeki bir üst kayıt, alt modülde ona bağlı kayıt varken **silinemez**
+(örneğin sözleşmesi olan dosya kaydı Dosya Modülünden silinemez); düzenleme ise serbesttir.
+Silme denendiğinde bağlı kayıt varsa Türkçe bir uyarı gösterilir ve kayıt silinmez.
+
 ### Dosya Modülü (`/modules/dosya`)
 
 İş kayıtlarını yönetmek için:

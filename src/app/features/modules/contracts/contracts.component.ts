@@ -10,6 +10,7 @@ import { formatTarih, formatTutar, parseTutar } from '../../../core/format';
 import { DocumentsService } from '../documents/documents.service';
 import { DocumentRecord } from '../documents/document-record';
 import { ContractsService } from './contracts.service';
+import { BaglantiKontrolService } from '../baglanti-kontrol.service';
 import {
   CONTRACT_SHEET_HEADERS,
   ContractRecord,
@@ -41,6 +42,7 @@ export class ContractsComponent {
   private readonly documentsService = inject(DocumentsService);
   readonly db = inject(AppsScriptDbService);
   private readonly contractsService = inject(ContractsService);
+  private readonly baglanti = inject(BaglantiKontrolService);
 
   readonly user = this.authService.user;
   readonly records = this.documentsService.records;
@@ -145,10 +147,28 @@ export class ContractsComponent {
     void this.mirrorToDb();
   }
 
-  confirmDelete(): void {
+  // Silme: alt modülde (HİKTB) kayıt varsa engellenir.
+  async confirmDelete(): Promise<void> {
     const id = this.selectedId();
     if (!id) {
       return;
+    }
+    const silinen = this.allContracts().find((contract) => contract.contractId === id);
+    if (silinen) {
+      try {
+        const engel = await this.baglanti.silmeEngeliSozlesme(
+          silinen.recordNumber,
+          silinen.contractId,
+        );
+        if (engel) {
+          this.saveMessage.set('');
+          this.saveError.set(engel);
+          this.closeModal();
+          return;
+        }
+      } catch (error) {
+        this.logger.error('Bağlı kayıt kontrolü başarısız', error);
+      }
     }
     const updated = deleteContract(this.allContracts(), id);
     if (updated.changed) {
