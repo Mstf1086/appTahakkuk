@@ -15,7 +15,7 @@
     }
   </header>
 
-  <form class="search-bar" (submit)="ara()" role="search">
+  <form class="search-bar" (submit)="$event.preventDefault(); ara()" role="search">
     <input
       type="search"
       name="q"

@@ -7,6 +7,15 @@ sürümler [Semantic Versioning](https://semver.org/lang/tr/) kurallarına uyar.
 son bileşeni bir artırılır (`0.0.1` → `0.0.2`); `0.0` (major.minor) kısmı yalnızca proje sahibi
 istediğinde değiştirilir.
 
+## [0.0.47] - 2026-12-04
+
+### Düzeltilen
+
+- **Liste modüllerinde Enter ile arama**: Sözleşmeler, HİKTB, Tutanak ve Hakediş listelerinde
+  arama alanında Enter'a basıldığında form tarayıcıya gönderilip sayfa yeniden yükleniyor
+  (`?q=...` adresine dönüyor), filtre uygulanmıyordu. Form gönderimi artık engelleniyor ve
+  "Ara" düğmesiyle aynı filtre uygulanıyor.
+
 ## [0.0.46] - 2026-12-04
 
 ### Eklenen
