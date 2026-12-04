@@ -73,6 +73,31 @@ export const routes: Routes = [
         title: 'Profil | Tahakkuk',
       },
       {
+        path: 'modules/ayarlar',
+        canActivate: [authGuard],
+        loadComponent: () => import('./features/settings/settings.component').then((m) => m.SettingsComponent),
+        title: 'Ayarlar | Tahakkuk',
+        children: [
+          { path: '', pathMatch: 'full', redirectTo: 'kullanici-yonetimi' },
+          {
+            path: 'kullanici-yonetimi',
+            loadComponent: () =>
+              import('./features/settings/kullanici-yonetimi.component').then(
+                (m) => m.KullaniciYonetimiComponent,
+              ),
+            title: 'Kullanıcı Yönetimi | Tahakkuk',
+          },
+          {
+            path: 'kurum-bilgileri',
+            loadComponent: () =>
+              import('./features/settings/kurum-bilgileri.component').then(
+                (m) => m.KurumBilgileriComponent,
+              ),
+            title: 'Kurum Bilgileri | Tahakkuk',
+          },
+        ],
+      },
+      {
         path: 'policy',
         loadComponent: () =>
           import('./features/legal/policy.component').then((m) => m.PolicyComponent),

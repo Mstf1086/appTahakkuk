@@ -1,6 +1,6 @@
 // Hizmet İşleri Kabul Tutanağı (KİK057.0/H) veri modeli.
 // Tutanak bir kabul teklif belgesine (HİKTB) bağlıdır; belgedeki iş/sözleşme alanları
-// teklif belgesinden öndoldurulur. Drive'daki "hizmet işleri kabul tutanakları"
+// teklif belgesinden öndoldurulur. Veritabanındaki "hizmet işleri kabul tutanakları"
 // tablosuna yazılır.
 
 import { formatTarih, formatTutar, parseTutar, TUTAR_PATTERN } from '../../../core/format';

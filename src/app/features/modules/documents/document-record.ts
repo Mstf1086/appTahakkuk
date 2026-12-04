@@ -7,7 +7,7 @@ export type DogrudanTeminUsulu = 'dogrudanTemin22A' | 'dogrudanTemin22B' | 'dogr
 
 export interface DocumentRecord {
   id: string;
-  source?: 'yerel' | 'drive';
+  source?: 'yerel' | 'bulut';
   recordNumber?: string;
   isinAdi: string;
   turu: Turu;
@@ -215,7 +215,7 @@ export const DOCUMENT_SHEET_HEADERS = [
   'Kaydedilme Tarihi',
 ] as const;
 
-// Drive'daki "dosyalar" tablosundaki benzersiz kayıt kimliği (DOSYA ID sütunu).
+// Veritabanındaki "dosyalar" tablosundaki benzersiz kayıt kimliği (DOSYA ID sütunu).
 export type RecordNumber = string;
 
 const RECORD_NUMBER_PREFIX = 'DOS-';
@@ -257,7 +257,7 @@ export function createRecordId(): string {
   return uuid ?? `doc-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
-// Drive'daki "dosyalar" tablosundan okunan satırı kayda çevirir. Etiketler tanınmazsa
+// Veritabanındaki "dosyalar" tablosundan okunan satırı kayda çevirir. Etiketler tanınmazsa
 // veya zorunlu alanlar boşsa null döner (satır atlanır). Başlıksız eski tablolardan
 // gelen satırlar da (ilk sütun DOSYA ID olmadan) okunur.
 export function fromSheetRow(row: string[]): DocumentRecord | null {
@@ -284,7 +284,7 @@ export function fromSheetRow(row: string[]): DocumentRecord | null {
 
   return {
     id: createRecordId(),
-    source: 'drive',
+    source: 'bulut',
     ...(recordNumber ? { recordNumber } : {}),
     isinAdi,
     turu,
@@ -311,7 +311,7 @@ export function legacyRecordKey(record: DocumentRecord): string {
   return `eski:${record.isinAdi.toLowerCase()}|${record.alimTarihi}|${record.turu}`;
 }
 
-// Drive'dan okunan satırları mevcut kayıtlarla birleştirir; aynı kayıt (DOSYA ID ya da
+// Veritabanından okunan satırları mevcut kayıtlarla birleştirir; aynı kayıt (DOSYA ID ya da
 // numarasız eski kayıtlarda ad+tarih+tür) yerelde varsa yeniden eklenmez. Numarasız yerel
 // kayıt, numaralı Drive satırıyla eşleşirse numarası geriye dönük doldurulur. Eklenen
 // kayıt sayısını döner. Liste DOSYA ID'ye göre artan sıralanır; numarasız kayıtlar sona gider.

@@ -14,7 +14,7 @@ export class PolicyComponent {
     this.seoService.setPage({
       title: 'Gizlilik Politikası | Tahakkuk',
       description:
-        'Tahakkuk uygulamasının gizlilik politikası: hangi verilerin toplandığı, Google Drive bağlantısında neyin saklandığı, çerezler ve kullanıcı hakları.',
+        'Tahakkuk uygulamasının gizlilik politikası: hangi verilerin toplandığı, modül kayıtlarının nerede saklandığı, çerezler ve kullanıcı hakları.',
       keywords: 'gizlilik politikası, kişisel veriler, KVKK, tahakkuk',
       path: '/policy',
     });

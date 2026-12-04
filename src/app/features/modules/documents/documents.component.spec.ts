@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../../../core/auth.service';
-import { GoogleDriveService } from '../../../core/google-drive.service';
+import { AppsScriptDbService } from '../../../core/apps-script-db.service';
 import { DocumentsComponent } from './documents.component';
 
 const STORAGE_KEY = 'tahakkuk.documents.v1';
@@ -13,16 +13,12 @@ const authStub = {
   waitForAuthState: async () => null,
 };
 
-const driveStub = {
-  status: signal('disconnected'),
-  busy: signal(false),
-  error: signal(''),
-  info: signal(null as unknown),
-  isLinked: signal(false),
-  hasSessionToken: signal(false),
+const dbStub = {
+  configured: true,
+  kullaniciId: signal('u1'),
+  kurumId: signal('k1'),
+  kimlikHazir: signal(true),
   loadSheetRows: vi.fn(async () => [] as string[][]),
-  connect: vi.fn(async () => undefined),
-  disconnect: vi.fn(),
   writeSheet: vi.fn(async (_sheetName: string, _header: string[], _rows: string[][]) => undefined),
 };
 
@@ -67,26 +63,26 @@ const sample = {
 describe('DocumentsComponent', () => {
   beforeEach(async () => {
     localStorage.clear();
-    driveStub.writeSheet.mockClear();
-    driveStub.connect.mockClear();
-    driveStub.connect.mockImplementation(async () => undefined);
-    driveStub.isLinked.set(false);
-    driveStub.hasSessionToken.set(false);
-    driveStub.loadSheetRows.mockReset();
-    driveStub.loadSheetRows.mockResolvedValue([]);
+    dbStub.configured = true;
+    dbStub.kimlikHazir.set(true);
+    dbStub.writeSheet.mockClear();
+    dbStub.loadSheetRows.mockReset();
+    dbStub.loadSheetRows.mockResolvedValue([]);
 
     await TestBed.configureTestingModule({
       imports: [DocumentsComponent],
       providers: [
         provideRouter([]),
         { provide: AuthService, useValue: authStub },
-        { provide: GoogleDriveService, useValue: driveStub },
+        { provide: AppsScriptDbService, useValue: dbStub },
       ],
     }).compileComponents();
   });
 
   it('kayıtları tablo halinde DOSYA ID sütunuyla listeler', () => {
     seed([sample]);
+    dbStub.configured = false;
+    dbStub.kimlikHazir.set(false);
     const fixture = TestBed.createComponent(DocumentsComponent);
     fixture.detectChanges();
 
@@ -98,6 +94,8 @@ describe('DocumentsComponent', () => {
   });
 
   it('kayıt yoksa boş durum mesajı gösterir', () => {
+    dbStub.configured = false;
+    dbStub.kimlikHazir.set(false);
     const fixture = TestBed.createComponent(DocumentsComponent);
     fixture.detectChanges();
 
@@ -128,6 +126,8 @@ describe('DocumentsComponent', () => {
   });
 
   it('eksik alanlarda şema doğrulaması hatası gösterir', () => {
+    dbStub.configured = false;
+    dbStub.kimlikHazir.set(false);
     const fixture = TestBed.createComponent(DocumentsComponent);
     fixture.detectChanges();
 
@@ -194,6 +194,8 @@ describe('DocumentsComponent', () => {
 
   it('her satırda Sözleşme Aç düğmesi bulunur', () => {
     seed([sample]);
+    dbStub.configured = false;
+    dbStub.kimlikHazir.set(false);
     const fixture = TestBed.createComponent(DocumentsComponent);
     fixture.detectChanges();
 
@@ -208,6 +210,8 @@ describe('DocumentsComponent', () => {
 
   it('DOSYA ID’siz eski kayda otomatik kimlik atanır', () => {
     seed([{ ...sample, recordNumber: '' }]);
+    dbStub.configured = false;
+    dbStub.kimlikHazir.set(false);
     const fixture = TestBed.createComponent(DocumentsComponent);
     fixture.detectChanges();
 
@@ -215,11 +219,9 @@ describe('DocumentsComponent', () => {
     expect(table.textContent).toMatch(/DOS-\d{6}/);
   });
 
-  it('Drive bağlantısı açıkken modül açılışında satırlar otomatik listeye eklenir', async () => {
+  it('veritabanı yapılandırılmışken modül açılışında satırlar otomatik listeye eklenir', async () => {
     seed([sample]);
-    driveStub.isLinked.set(true);
-    driveStub.hasSessionToken.set(true);
-    driveStub.loadSheetRows.mockResolvedValue([
+    dbStub.loadSheetRows.mockResolvedValue([
       ['Kırtasiye alımı', 'Mal', 'Diğer', '', '2026-01-15', ''],
       ['Yazılım geliştirme', 'Hizmet', 'İhale', 'Açık İhale', '2026-03-02', 'Açıklama metni'],
     ]);
@@ -228,23 +230,23 @@ describe('DocumentsComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(driveStub.loadSheetRows).toHaveBeenCalledTimes(1);
-    expect(
-      (driveStub.loadSheetRows.mock.calls as unknown as string[][])[0]?.[0],
-    ).toBe('dosyalar');
+    expect(dbStub.loadSheetRows).toHaveBeenCalledTimes(1);
+    expect((dbStub.loadSheetRows.mock.calls as unknown as string[][])[0]?.[0]).toBe('dosyalar');
     const table = fixture.nativeElement.querySelector('.records') as HTMLTableElement;
     expect(table.textContent).toContain('Yazılım geliştirme');
     expect(table.textContent).toContain('Açık İhale');
-    expect(fixture.nativeElement.textContent).toContain('Drive\'dan 1 kayıt eklendi');
+    expect(fixture.nativeElement.textContent).toContain('Veritabanından 1 kayıt eklendi');
 
     const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]');
     expect(stored).toHaveLength(2);
-    expect(stored[1].source).toBe('drive');
+    expect(stored[1].source).toBe('bulut');
   });
 
-  it('Drive bağlantısı kapalıyken modül açılışında otomatik yükleme yapılmaz', async () => {
+  it('veritabanı yapılandırılmamışken modül açılışında otomatik yükleme yapılmaz', async () => {
     seed([sample]);
-    driveStub.loadSheetRows.mockResolvedValue([
+    dbStub.configured = false;
+    dbStub.kimlikHazir.set(false);
+    dbStub.loadSheetRows.mockResolvedValue([
       ['Arıza bakımı', 'Yapım', 'Doğrudan Temin', 'Doğrudan Temin - 22B', '2026-05-20', ''],
     ]);
     const fixture = TestBed.createComponent(DocumentsComponent);
@@ -252,11 +254,10 @@ describe('DocumentsComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(driveStub.loadSheetRows).not.toHaveBeenCalled();
-    expect(driveStub.connect).not.toHaveBeenCalled();
+    expect(dbStub.loadSheetRows).not.toHaveBeenCalled();
   });
 
-  it('bağlantı düğmesi yalnızca bağlı ve token’lı kullanıcıda gizlenir', () => {
+  it('giriş yapmış kullanıcıya yapılandırma uyarısı gösterilir', () => {
     seed([sample]);
     const user = signal<{ uid: string; email: string } | null>({
       uid: 'u1',
@@ -264,31 +265,17 @@ describe('DocumentsComponent', () => {
     });
     const localAuthStub = { user, waitForAuthState: async () => null };
     TestBed.overrideProvider(AuthService, { useValue: localAuthStub });
-    driveStub.isLinked.set(false);
-    driveStub.hasSessionToken.set(false);
+    dbStub.configured = false;
+    dbStub.kimlikHazir.set(false);
     const fixture = TestBed.createComponent(DocumentsComponent);
     fixture.detectChanges();
-    expect(
-      Array.from(fixture.nativeElement.querySelectorAll('button') as HTMLButtonElement[]).some(
-        (button) => button.textContent?.includes('Google Drive\'a bağlan'),
-      ),
-    ).toBe(true);
 
-    driveStub.isLinked.set(true);
-    driveStub.hasSessionToken.set(true);
-    fixture.detectChanges();
-    expect(
-      Array.from(fixture.nativeElement.querySelectorAll('button') as HTMLButtonElement[]).some(
-        (button) => button.textContent?.includes('Google Drive\'a bağlan'),
-      ),
-    ).toBe(false);
+    expect(fixture.nativeElement.textContent).toContain('Veritabanı yapılandırılmadığı için');
   });
 
-  it('yinelenen Drive satırlarını atlar', async () => {
+  it('yinelenen satırları atlar', async () => {
     seed([sample]);
-    driveStub.isLinked.set(true);
-    driveStub.hasSessionToken.set(true);
-    driveStub.loadSheetRows.mockResolvedValue([
+    dbStub.loadSheetRows.mockResolvedValue([
       ['Kırtasiye alımı', 'Mal', 'Diğer', '', '2026-01-15', ''],
     ]);
     const fixture = TestBed.createComponent(DocumentsComponent);
@@ -296,7 +283,7 @@ describe('DocumentsComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Drive kayıtları zaten listede');
+    expect(fixture.nativeElement.textContent).toContain('Kayıtlar zaten listede');
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]')).toHaveLength(1);
   });
 });

@@ -23,7 +23,7 @@ export class HomeComponent {
     this.seoService.setPage({
       title: 'Anasayfa | Tahakkuk',
       description:
-        'Tahakkuk anasayfasından modüllere erişin: dosya modülünde iş kayıtlarını yönetin ve Google Drive tablosuna kaydedin, damga vergisi hesaplama aracıyla kesintileri hesaplayın.',
+        'Tahakkuk anasayfasından modüllere erişin: dosya modülünde iş kayıtlarını yönetin ve veritabanına kaydedin, damga vergisi hesaplama aracıyla kesintileri hesaplayın.',
       keywords: 'tahakkuk, anasayfa, dosya modülü, damga vergisi hesaplama',
       path: '/anasayfa',
     });
@@ -34,7 +34,7 @@ export class HomeComponent {
       code: 'DS',
       title: 'Dosya Modülü',
       description:
-        'İş kayıtlarını oluşturun, düzenleyin ve silin; kayıtlar Google Drive\'daki "dosyalar" tablosuna otomatik yazılır.',
+        'İş kayıtlarını oluşturun, düzenleyin ve silin; kayıtlar veritabanındaki "dosyalar" sayfasına otomatik yazılır.',
       path: '/modules/dosya',
     },
     {

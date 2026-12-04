@@ -39,7 +39,7 @@ describe('document-record', () => {
         ihaleUsulu: 'acikIhale',
         alimTarihi: '2026-03-02',
         aciklama: 'Açıklama metni',
-        source: 'drive',
+        source: 'bulut',
       }),
     );
     expect(record?.exportedAt).toBeTruthy();
@@ -116,7 +116,7 @@ describe('document-record', () => {
     expect(merged.added).toBe(1);
     expect(merged.records).toHaveLength(2);
     expect(recordKey(merged.records[1])).toBe(recordKey(loaded[1]));
-    expect(merged.records[1].source).toBe('drive');
+    expect(merged.records[1].source).toBe('bulut');
   });
 
   it('sheet satırı olarak kaydı geri yazar', () => {

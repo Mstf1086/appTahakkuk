@@ -4,12 +4,15 @@ import {
   User,
   GoogleAuthProvider,
   createUserWithEmailAndPassword,
+  getAuth,
   onAuthStateChanged,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
   updateProfile,
 } from 'firebase/auth';
+import { getApps, initializeApp } from 'firebase/app';
+import { environment } from '../../environments/environment';
 import { auth } from './firebase';
 import { ErrorLogger } from './error-logger';
 import { UserProfileService } from './user-profile.service';
@@ -63,8 +66,8 @@ export class AuthService {
     await signInWithEmailAndPassword(client, email, password);
   }
 
-  // Google ile giriş: Firebase kendi OAuth popup'ını açar; Google'ın yetki akışına
-  // girilmediği için Cloud Console origins/VITE_GOOGLE_CLIENT_ID gerektirmez.
+  // Google ile giriş: Firebase kendi OAuth popup'ını açar; ek Cloud Console yapılandırması
+  // gerektirmez.
   async loginWithGoogle(): Promise<void> {
     const client = this.requireAuth();
     const credential = await signInWithPopup(client, new GoogleAuthProvider());
@@ -80,6 +83,24 @@ export class AuthService {
     void this.profiles.ensureUser(credential.user, (displayName || credential.user.displayName) ?? undefined);
   }
 
+  // Kurum admininin kullanıcı eklemesi: ana oturumu etkilenmeden ikincil bir uygulama
+  // örneği üzerinden hesap oluşturulur; yeni kullanıcının uid'si döner (kurum/rol ataması
+  // çağıran tarafında yapılır).
+  async kullaniciOlustur(email: string, password: string, displayName: string): Promise<string> {
+    const config = environment.firebase;
+    let secondary = getApps().find((app) => app.name === 'kullanici-olustur');
+    if (!secondary) {
+      secondary = initializeApp(config, 'kullanici-olustur');
+    }
+    const client = getAuth(secondary);
+    const credential = await createUserWithEmailAndPassword(client, email, password);
+    if (displayName) {
+      await updateProfile(credential.user, { displayName });
+    }
+    await signOut(client);
+    return credential.user.uid;
+  }
+
   async logout(): Promise<void> {
     const client = this.requireAuth();
     await signOut(client);
@@ -93,7 +114,7 @@ export class AuthService {
         const keys: string[] = [];
         for (let index = 0; index < store.length; index += 1) {
           const key = store.key(index);
-          if (key?.startsWith('tahakkuk.') && key !== 'tahakkuk.driveLink') {
+          if (key?.startsWith('tahakkuk.')) {
             keys.push(key);
           }
         }

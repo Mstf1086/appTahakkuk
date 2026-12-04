@@ -1,20 +1,20 @@
 import { Injectable, inject, signal } from '@angular/core';
+import { AppsScriptDbService, toSyncErrorMessage } from '../../../core/apps-script-db.service';
 import { ErrorLogger } from '../../../core/error-logger';
-import { GoogleDriveService, toDriveErrorMessage } from '../../../core/google-drive.service';
+import { HAKEDIS_SHEET_NAME } from '../../../core/sheet-names';
 import {
-  HakedisRecord,
   HAKEDIS_SHEET_HEADERS,
-  HAKEDIS_SHEET_NAME,
+  HakedisRecord,
   loadHakedis,
   sortHakedis,
   toHakedisSheetRow,
 } from './hakedis-record';
 
 // Hakediş raporları tek bir yerde tutulur: hakediş modülü aynı sinyali okur,
-// yazma işlemleri "hakediş raporları" tablosuna tam yeniden yazma ile aynalanır.
+// yazma işlemleri "hakediş raporları" sayfasına tam yeniden yazma ile aynalanır.
 @Injectable({ providedIn: 'root' })
 export class HakedisService {
-  private readonly drive = inject(GoogleDriveService);
+  readonly db = inject(AppsScriptDbService);
   private readonly logger = inject(ErrorLogger);
   private readonly hakedislerSignal = signal<HakedisRecord[]>([]);
 
@@ -28,20 +28,24 @@ export class HakedisService {
     return this.hakedislerSignal();
   }
 
-  // Drive'daki "hakediş raporları" tablosunu okur; hata mesajını çağırana döner.
-  async loadFromDrive(): Promise<HakedisRecord[]> {
-    const rows = await this.drive.loadSheetRows(HAKEDIS_SHEET_NAME, [...HAKEDIS_SHEET_HEADERS]);
+  // Veritabanındaki "hakediş raporları" sayfasını okur.
+  async loadFromDb(): Promise<HakedisRecord[]> {
+    const rows = await this.db.loadSheetRows(HAKEDIS_SHEET_NAME, [...HAKEDIS_SHEET_HEADERS]);
     const records = sortHakedis(loadHakedis(rows));
     this.hakedislerSignal.set(records);
     return records;
   }
 
-  async mirrorToDrive(records: HakedisRecord[]): Promise<void> {
+  async mirrorToDb(records: HakedisRecord[]): Promise<void> {
+    if (!this.db.kimlikHazir()) {
+      return;
+    }
+
     try {
-      await this.drive.writeSheet(HAKEDIS_SHEET_NAME, [...HAKEDIS_SHEET_HEADERS], records.map(toHakedisSheetRow));
+      await this.db.writeSheet(HAKEDIS_SHEET_NAME, [...HAKEDIS_SHEET_HEADERS], records.map(toHakedisSheetRow));
     } catch (error) {
-      this.logger.error('Drive "hakediş raporları" tablosuna yazma başarısız', error);
-      throw new Error(toDriveErrorMessage(error));
+      this.logger.error('Veritabanı "hakediş raporları" sayfasına yazma başarısız', error);
+      throw new Error(toSyncErrorMessage(error));
     }
   }
 }

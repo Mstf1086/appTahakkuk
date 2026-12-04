@@ -1,0 +1,149 @@
+<section class="page">
+  <header class="page-header">
+    <h2>Kullanıcı Yönetimi</h2>
+    <p class="subtitle">
+      @if (siteAdmin()) {
+        Tüm kullanıcılar ve kurumlar; kurum ataması ve kurum oluşturma site yöneticisine açıktır.
+      } @else if (kurumAdmin()) {
+        Kendi kurumunuzun kullanıcıları; kullanıcı ekleyebilir ve kurum yöneticisi atayabilirsiniz.
+      } @else {
+        Kendi kurumunuzun kullanıcıları salt okunur listedir.
+      }
+    </p>
+  </header>
+
+  @if (errorMessage(); as hata) {
+    <p class="form-error">{{ hata }}</p>
+  } @else if (actionError(); as hata) {
+    <p class="form-error">{{ hata }}</p>
+  } @else if (actionMessage(); as mesaj) {
+    <p class="form-success">{{ mesaj }}</p>
+  }
+
+  @if (loading()) {
+    <p class="loading-state"><span class="spinner" aria-hidden="true"></span> Yükleniyor…</p>
+  } @else {
+    @if (kurumAdmin() || siteAdmin()) {
+      <section class="form-panel">
+        <h3>Kullanıcı ekle</h3>
+        <div class="field-row">
+          <div class="field">
+            <label for="yeniEposta">E-posta</label>
+            <input id="yeniEposta" type="email" [value]="yeniKullanici.eposta" (input)="yeniKullanici.eposta = $any($event.target).value" autocomplete="off" />
+          </div>
+          <div class="field">
+            <label for="yeniSifre">Şifre</label>
+            <input id="yeniSifre" type="password" [value]="yeniKullanici.sifre" (input)="yeniKullanici.sifre = $any($event.target).value" autocomplete="new-password" />
+          </div>
+          <div class="field">
+            <label for="yeniAd">Ad soyad</label>
+            <input id="yeniAd" type="text" [value]="yeniKullanici.adSoyad" (input)="yeniKullanici.adSoyad = $any($event.target).value" autocomplete="off" />
+          </div>
+        </div>
+        <p class="subtitle">Kullanıcı mevcut kurumunuza atanır.</p>
+        <div class="menu-bar">
+          <button type="button" class="action action--primary" (click)="kullaniciEkle()">Ekle</button>
+        </div>
+      </section>
+    }
+
+    <div class="table-wrap">
+      <table class="records">
+        <thead>
+          <tr>
+            <th scope="col">E-posta</th>
+            <th scope="col">Ad soyad</th>
+            <th scope="col">Kurum</th>
+            <th scope="col">Rol</th>
+            <th scope="col">Giriş yöntemi</th>
+            @if (yonetici()) {
+              <th scope="col">İşlem</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (kullanici of gorunenKullanicilar(); track kullanici.uid) {
+            <tr>
+              <td>{{ kullanici.email ?? '-' }}</td>
+              <td>{{ kullanici.displayName ?? '-' }}</td>
+              <td>{{ kurumAdi(kullanici.organizationId) }}</td>
+              <td>{{ rolEtiketi(kullanici.role) }}</td>
+              <td>{{ kullanici.providerIds.length === 0 ? '-' : kullanici.providerIds.map((id) => id === 'password' ? 'E-posta' : id === 'google.com' ? 'Google' : id).join(', ') }}</td>
+              @if (yonetici()) {
+                <td>
+                  <select
+                    class="role-select"
+                    [value]="kullanici.role"
+                    (change)="rolDegistir(kullanici, $any($event.target).value)"
+                  >
+                    @for (rol of rolSecenekleri(); track rol) {
+                      <option [value]="rol">{{ rolEtiketi(rol) }}</option>
+                    }
+                  </select>
+                  @if (siteAdmin()) {
+                    <select
+                      class="role-select"
+                      [value]="kullanici.organizationId"
+                      (change)="kurumDegistir(kullanici, $any($event.target).value)"
+                    >
+                      <option value="">Kurum yok</option>
+                      @for (kurum of kurumlar(); track kurum.organizationId) {
+                        <option [value]="kurum.organizationId">{{ kurum.name }}</option>
+                      }
+                    </select>
+                  }
+                  @if (kurumAdmin() && kullanici.role !== 'orgAdmin' && kullanici.role !== 'siteAdmin') {
+                    <button type="button" class="action action--small" (click)="kurumAdminYap(kullanici)">
+                      Kurum yöneticisi yap
+                    </button>
+                  }
+                </td>
+              }
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6">Bu kuruma ait kullanıcı yok.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    @if (siteAdmin()) {
+      <section class="form-panel">
+        <h3>Kurumlar</h3>
+        @if (kurumlar().length === 0) {
+          <p class="empty-state">Kayıtlı kurum yok.</p>
+        } @else {
+          <div class="table-wrap">
+            <table class="records">
+              <thead>
+                <tr>
+                  <th scope="col">Kurum adı</th>
+                  <th scope="col">Kullanıcı sayısı</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (kurum of kurumlar(); track kurum.organizationId) {
+                  <tr>
+                    <td>{{ kurum.name }}</td>
+                    <td>{{ kullanicilar().filter((kullanici) => kullanici.organizationId === kurum.organizationId).length }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+        <div class="field-row">
+          <div class="field">
+            <label for="yeniKurum">Yeni kurum</label>
+            <input id="yeniKurum" type="text" [value]="yeniKurum()" (input)="yeniKurum.set($any($event.target).value)" />
+          </div>
+        </div>
+        <div class="menu-bar">
+          <button type="button" class="action action--primary" (click)="kurumOlustur()">Kurum oluştur</button>
+        </div>
+      </section>
+    }
+  }
+</section>

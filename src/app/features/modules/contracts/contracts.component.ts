@@ -2,12 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } 
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AuthService } from '../../../core/auth.service';
+import { AppsScriptDbService, toSyncErrorMessage } from '../../../core/apps-script-db.service';
 import { ErrorLogger } from '../../../core/error-logger';
-import {
-  CONTRACTS_SHEET_NAME,
-  GoogleDriveService,
-  toDriveErrorMessage,
-} from '../../../core/google-drive.service';
+import { CONTRACTS_SHEET_NAME } from '../../../core/sheet-names';
 import { SeoService } from '../../../core/seo.service';
 import { formatTarih, formatTutar, parseTutar } from '../../../core/format';
 import { DocumentsService } from '../documents/documents.service';
@@ -42,7 +39,7 @@ export class ContractsComponent {
   private readonly seoService = inject(SeoService);
   private readonly logger = inject(ErrorLogger);
   private readonly documentsService = inject(DocumentsService);
-  readonly drive = inject(GoogleDriveService);
+  readonly db = inject(AppsScriptDbService);
   private readonly contractsService = inject(ContractsService);
 
   readonly user = this.authService.user;
@@ -86,21 +83,20 @@ export class ContractsComponent {
     this.seoService.setPage({
       title: 'Sözleşme Modülü | Tahakkuk',
       description:
-        'Dosya kayıtlarına bağlı sözleşmeleri yönetin; firma adı, vergi no, sözleşme tutarı ve tarihini Google Drive\'daki "sözleşmeler" tablosuna kaydedin.',
-      keywords: 'sözleşme modülü, dosya kaydı, sözleşme, vergi no, google drive',
+        'Dosya kayıtlarına bağlı sözleşmeleri yönetin; firma adı, vergi no, sözleşme tutarı ve tarihi veritabanındaki "sözleşmeler" sayfasına kaydedilir.',
+      keywords: 'sözleşme modülü, dosya kaydı, sözleşme, vergi no',
       path: '/modules/sozlesme',
     });
 
-    // Kayıt listesi gelmeden sözleşmeler yüklenemez; dosya kaydı göründüğünde ve Drive
-    // bağlıysa tablo okunur. Kullanıcı giriş yaptığında bağlantı zaten otomatik kurulur.
+    // Kayıt listesi gelmeden sözleşmeler yüklenemez; dosya kaydı göründüğünde ve veritabanı
+    // yapılandırılmışsa tablo okunur.
     effect(() => {
       const record = this.record();
-      const linked = this.drive.isLinked() && this.drive.hasSessionToken();
-      if (this.autoLoaded() || this.loading() || !linked || !record) {
+      if (this.autoLoaded() || this.loading() || !this.db.kimlikHazir() || !record) {
         return;
       }
       this.autoLoaded.set(true);
-      void this.loadFromDrive();
+      void this.loadFromDb();
     });
   }
 
@@ -146,7 +142,7 @@ export class ContractsComponent {
     this.modal.set('closed');
     this.saveError.set('');
     this.saveMessage.set('Sözleşme eklendi.');
-    void this.mirrorToDrive();
+    void this.mirrorToDb();
   }
 
   confirmDelete(): void {
@@ -158,48 +154,44 @@ export class ContractsComponent {
     if (updated.changed) {
       this.contractsService.set(updated.contracts);
       this.saveMessage.set('Sözleşme silindi.');
-      void this.mirrorToDrive();
+      void this.mirrorToDb();
     }
     this.closeModal();
   }
 
-  async loadFromDrive(): Promise<void> {
+  async loadFromDb(): Promise<void> {
     this.saveMessage.set('');
     this.saveError.set('');
     this.loading.set(true);
 
     try {
-      if (!this.drive.isLinked()) {
-        await this.drive.connect();
-        if (!this.drive.isLinked()) {
-          return;
-        }
-        this.autoLoaded.set(true);
-      }
-      const rows = await this.drive.loadSheetRows(CONTRACTS_SHEET_NAME, [
+      const rows = await this.db.loadSheetRows(CONTRACTS_SHEET_NAME, [
         ...CONTRACT_SHEET_HEADERS,
       ]);
       this.contractsService.set(sortContracts(loadContracts(rows)));
-      this.saveMessage.set('Drive\'daki "sözleşmeler" tablosu yüklendi.');
+      this.saveMessage.set('Veritabanındaki "sözleşmeler" sayfası yüklendi.');
     } catch (error) {
-      this.logger.error('Drive\'dan sözleşme yükleme başarısız', error);
-      this.saveError.set(toDriveErrorMessage(error));
+      this.logger.error('Veritabanından sözleşme yükleme başarısız', error);
+      this.saveError.set(toSyncErrorMessage(error));
     } finally {
       this.loading.set(false);
     }
   }
 
-  private async mirrorToDrive(): Promise<void> {
+  private async mirrorToDb(): Promise<void> {
+    if (!this.db.kimlikHazir()) {
+      return;
+    }
     try {
-      await this.drive.writeSheet(
+      await this.db.writeSheet(
         CONTRACTS_SHEET_NAME,
         [...CONTRACT_SHEET_HEADERS],
         this.allContracts().map((contract) => toContractSheetRow(contract)),
       );
       this.saveError.set('');
     } catch (error) {
-      this.logger.error('Drive "sözleşmeler" tablosuna yazma başarısız', error);
-      this.saveError.set(toDriveErrorMessage(error));
+      this.logger.error('Veritabanı "sözleşmeler" sayfasına yazma başarısız', error);
+      this.saveError.set(toSyncErrorMessage(error));
     }
   }
 

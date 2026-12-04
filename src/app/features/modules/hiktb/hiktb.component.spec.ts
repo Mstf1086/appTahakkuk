@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../../../core/auth.service';
-import { GoogleDriveService } from '../../../core/google-drive.service';
+import { AppsScriptDbService } from '../../../core/apps-script-db.service';
 import { DocumentsService } from '../documents/documents.service';
 import { ContractRecord } from '../contracts/contract-record';
 import { HiktbComponent } from './hiktb.component';
@@ -13,17 +13,13 @@ const authStub = {
   waitForAuthState: async () => null,
 };
 
-const driveStub = {
-  status: signal('connected'),
-  busy: signal(false),
-  error: signal(''),
-  info: signal(null as unknown),
-  isLinked: signal(true),
-  hasSessionToken: signal(true),
+const dbStub = {
+  configured: true,
+  kullaniciId: signal('u1'),
+  kurumId: signal('k1'),
+  kimlikHazir: signal(true),
   loadSheetRows: vi.fn(async () => [] as string[][]),
   writeSheet: vi.fn(async () => undefined),
-  connect: vi.fn(async () => undefined),
-  disconnect: vi.fn(),
 };
 
 const contract: ContractRecord = {
@@ -89,16 +85,16 @@ async function createFixture(): Promise<ReturnType<typeof TestBed.createComponen
 describe('HiktbComponent', () => {
   beforeEach(async () => {
     localStorage.clear();
-    driveStub.loadSheetRows.mockReset();
-    driveStub.loadSheetRows.mockResolvedValue([]);
-    driveStub.writeSheet.mockClear();
-    driveStub.connect.mockClear();
+    dbStub.configured = true;
+    dbStub.loadSheetRows.mockReset();
+    dbStub.loadSheetRows.mockResolvedValue([]);
+    dbStub.writeSheet.mockClear();
 
     await TestBed.configureTestingModule({
       imports: [HiktbComponent],
       providers: [
         { provide: AuthService, useValue: authStub },
-        { provide: GoogleDriveService, useValue: driveStub },
+        { provide: AppsScriptDbService, useValue: dbStub },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -122,8 +118,8 @@ describe('HiktbComponent', () => {
     });
   });
 
-  it('sözleşme panelini ve Drive’daki belgeyi listeler', async () => {
-    driveStub.loadSheetRows.mockResolvedValue([loadedRow]);
+  it('sözleşme panelini ve veritabanındaki belgeyi listeler', async () => {
+    dbStub.loadSheetRows.mockResolvedValue([loadedRow]);
     const fixture = await createFixture();
 
     // Dosya ve sözleşme panelleri aynı sınıfı kullanır; sözleşme panelini bul.
@@ -138,7 +134,7 @@ describe('HiktbComponent', () => {
     expect(panel?.textContent).toContain('1.250,75');
     expect(panel?.textContent).toContain('15.03.2026');
 
-    expect(driveStub.loadSheetRows).toHaveBeenCalledWith(
+    expect(dbStub.loadSheetRows).toHaveBeenCalledWith(
       'hizmet işleri kabul teklif belgeleri',
       expect.any(Array),
     );
@@ -153,7 +149,7 @@ describe('HiktbComponent', () => {
       imports: [HiktbComponent],
       providers: [
         { provide: AuthService, useValue: authStub },
-        { provide: GoogleDriveService, useValue: driveStub },
+        { provide: AppsScriptDbService, useValue: dbStub },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -177,7 +173,7 @@ describe('HiktbComponent', () => {
 
   it('yeni belge ekler ve "hizmet işleri kabul teklif belgeleri" tablosuna yazar', async () => {
     const fixture = await createFixture();
-    driveStub.writeSheet.mockClear();
+    dbStub.writeSheet.mockClear();
 
     clickButton(fixture, 'Yeni belge');
     fixture.detectChanges();
@@ -201,8 +197,8 @@ describe('HiktbComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Belge eklendi');
     const table = fixture.nativeElement.querySelector('.records') as HTMLTableElement;
     expect(table.textContent).toContain('HIKTB-000001');
-    expect(driveStub.writeSheet).toHaveBeenCalledTimes(1);
-    const [sheetName, header, rows] = driveStub.writeSheet.mock.calls[0] as unknown as [
+    expect(dbStub.writeSheet).toHaveBeenCalledTimes(1);
+    const [sheetName, header, rows] = dbStub.writeSheet.mock.calls[0] as unknown as [
       string,
       string[],
       string[][],
@@ -216,7 +212,7 @@ describe('HiktbComponent', () => {
 
   it('zorunlu alan boşken hata gösterir ve yazmaz', async () => {
     const fixture = await createFixture();
-    driveStub.writeSheet.mockClear();
+    dbStub.writeSheet.mockClear();
 
     clickButton(fixture, 'Yeni belge');
     fixture.detectChanges();
@@ -224,11 +220,11 @@ describe('HiktbComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelectorAll('.field-error').length).toBeGreaterThan(0);
-    expect(driveStub.writeSheet).not.toHaveBeenCalled();
+    expect(dbStub.writeSheet).not.toHaveBeenCalled();
   });
 
   it('belge göster belgeyi KİK056.0/H formunda pencerede açar ve yazdırma çalışır', async () => {
-    driveStub.loadSheetRows.mockResolvedValue([loadedRow]);
+    dbStub.loadSheetRows.mockResolvedValue([loadedRow]);
     const fixture = await createFixture();
     const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {});
 
@@ -278,9 +274,9 @@ describe('HiktbComponent', () => {
   });
 
   it('düzenle belgeyi günceller ve tabloya yazar', async () => {
-    driveStub.loadSheetRows.mockResolvedValue([loadedRow]);
+    dbStub.loadSheetRows.mockResolvedValue([loadedRow]);
     const fixture = await createFixture();
-    driveStub.writeSheet.mockClear();
+    dbStub.writeSheet.mockClear();
 
     clickButton(fixture, 'Belge göster');
     fixture.detectChanges();
@@ -296,7 +292,7 @@ describe('HiktbComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Belge güncellendi');
-    expect(driveStub.writeSheet).toHaveBeenCalledTimes(1);
+    expect(dbStub.writeSheet).toHaveBeenCalledTimes(1);
 
     // Güncellenen belge yeniden açıldığında yeni değer görünür
     clickButton(fixture, 'Belge göster');
@@ -307,9 +303,9 @@ describe('HiktbComponent', () => {
   });
 
   it('silme onayı belgeyi tablodan kaldırır', async () => {
-    driveStub.loadSheetRows.mockResolvedValue([loadedRow]);
+    dbStub.loadSheetRows.mockResolvedValue([loadedRow]);
     const fixture = await createFixture();
-    driveStub.writeSheet.mockClear();
+    dbStub.writeSheet.mockClear();
 
     clickButton(fixture, 'Belge göster');
     fixture.detectChanges();
@@ -323,7 +319,7 @@ describe('HiktbComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Belge silindi');
     expect(fixture.nativeElement.textContent).toContain('Bu sözleşmeye ait belge yok');
     expect(fixture.nativeElement.querySelector('.belge-doc')).toBeNull();
-    expect(driveStub.writeSheet).toHaveBeenCalledTimes(1);
+    expect(dbStub.writeSheet).toHaveBeenCalledTimes(1);
   });
 
   it('misafir kullanıcıya belge işlemleri gösterilmez', async () => {

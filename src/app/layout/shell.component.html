@@ -16,6 +16,7 @@
       <a routerLink="/anasayfa" routerLinkActive="active">Anasayfa</a>
       @if (user()) {
         <a routerLink="/profile" routerLinkActive="active">Profil</a>
+        <a routerLink="/modules/ayarlar" routerLinkActive="active">Ayarlar</a>
       }
     </nav>
 
@@ -48,6 +49,7 @@
       <a routerLink="/anasayfa" routerLinkActive="active" (click)="closeMenu()">Anasayfa</a>
       @if (user()) {
         <a routerLink="/profile" routerLinkActive="active" (click)="closeMenu()">Profil</a>
+        <a routerLink="/modules/ayarlar" routerLinkActive="active" (click)="closeMenu()">Ayarlar</a>
       }
     </nav>
 

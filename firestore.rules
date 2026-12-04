@@ -1,8 +1,40 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{coll}/{uid} {
-      allow read, write: if coll == 'kullan\u0131c\u0131lar' && request.auth != null && request.auth.uid == uid;
+    match /users/{uid} {
+      // Kendi belgesi okunabilir; liste giriş yapmış herkese açık (istemci kuruma göre filtreler).
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow list: if request.auth != null;
+      // Kendi belgesi güncellenebilir ama rol ve kurum değiştirilemez (yetki yükseltmesi önlenir).
+      allow create: if request.auth != null && request.auth.uid == uid
+        && (!request.resource.data.keys().hasAll(['role']) || request.resource.data.role == 'user');
+      allow update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.organizationId == resource.data.organizationId;
+      // Site admin her kullanıcıyı düzenler; kurum admini kendi kurumuna kullanıcı atar/rol verir.
+      allow update: if request.auth != null && (
+        userRole(request.auth.uid) == 'siteAdmin'
+        || (userRole(request.auth.uid) == 'orgAdmin'
+          && request.resource.data.organizationId == userOrganization(request.auth.uid))
+      );
+      allow delete: if userRole(request.auth.uid) == 'siteAdmin';
+    }
+    match /organizations/{orgId} {
+      allow read: if request.auth != null;
+      // Kurum oluşturma/silme site adminde; kurum admini kendi kurumunu düzenler.
+      allow create, delete: if userRole(request.auth.uid) == 'siteAdmin';
+      allow update: if userRole(request.auth.uid) == 'siteAdmin'
+        || resource.data.adminUid == request.auth.uid;
+    }
+
+    function userDoc(uid) {
+      return get(/databases/$(database)/documents/users/$(uid)).data;
+    }
+    function userRole(uid) {
+      return request.auth != null ? userDoc(uid).role : null;
+    }
+    function userOrganization(uid) {
+      return request.auth != null ? userDoc(uid).organizationId : null;
     }
   }
 }

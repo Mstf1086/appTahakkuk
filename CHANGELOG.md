@@ -7,6 +7,124 @@ sürümler [Semantic Versioning](https://semver.org/lang/tr/) kurallarına uyar.
 son bileşeni bir artırılır (`0.0.1` → `0.0.2`); `0.0` (major.minor) kısmı yalnızca proje sahibi
 istediğinde değiştirilir.
 
+## [0.0.44] - 2026-12-04
+
+### Değiştirilen
+
+- **Modül kayıtları kurum bazlı paylaşıldı**: Dosya, Sözleşme, HİKTB, Tutanak ve Hakediş
+  kayıtları artık yalnızca kaydı yazan kullanıcıya değil, kurumun tamamına görünür. Site
+  yöneticisi **tüm kullanıcıların tüm kayıtlarını** görür; kurum yöneticisi ve normal kullanıcı
+  kendi kurumunun kayıtlarını görür (kurumu olmayan kullanıcı yalnızca kendi kayıtlarını).
+- **Yazma koruması rol bazlı**: site yöneticisi tabloyu tümüyle yeniden yazabilir; kurum
+  yöneticisinin yazması yalnızca kendi kurumunun satırlarını değiştirir; normal kullanıcının
+  yazması yalnızca kendi satırlarını değiştirir — diğer kurumların/kullanıcıların satırları
+  korunur.
+- **Sahipsiz eski kayıtlar ilk yazıda sahiplenilir**: `KULLANICI ID` sütunu boş olan satırlar,
+  ilk veri yazan kullanıcının (ve kurumunun) kaydı olarak işaretlenir; böylece eski kayıtlar
+  bir daha kaybolmaz.
+
+## [0.0.43] - 2026-12-03
+
+### Değiştirilen
+
+- **Firestore tamamen İngilizce**: koleksiyonlar `users` ve `organizations`; alanlar
+  `organizationId`, `role` (`siteAdmin` / `orgAdmin` / `user`), kurum alanları `name`, `taxNo`,
+  `address`, `city`, `district`, `phone`, `email`, `authorizedPerson`, `adminUid`. Geçici
+  koleksiyonlar (`kullanıcılar`, `kurumlar`, `kurum`) silindi; veriler yeni şemaya taşındı.
+  Firestore kuralları ASCII yollarla yeniden yazıldı (Türkçe kaçış gereği kalmadı).
+
+## [0.0.42] - 2026-12-03
+
+### Değiştirilen
+
+- **Kurum/rol modeli kuruldu**: kurum artık kullanıcı bazlı değil **kurum bazlı**. Kullanıcı
+  belgelerine `kurumId` ve `rol` (`siteAdmin` / `kurumAdmin` / `kullanici`) alanları eklendi;
+  kurum bilgileri `kurumlar/{kurumId}` koleksiyonunda tutulur (kurum adı, vergi no, adres,
+  iletişim, `adminUid`). Kurum oluşturma ve kullanıcı-kurum ataması site yöneticisine açıktır.
+- **Kullanıcı Yönetimi rol bazlı**: site admini tüm kullanıcı ve kurumları görür (kurum
+  oluşturma, kurum yöneticisi atama, rol/kurum değiştirme); kurum admini yalnızca kendi
+  kurumunun kullanıcılarını görür ve **kullanıcı ekleyebilir** (`AuthService.kullaniciOlustur`
+  ikincil uygulama örneğiyle hesap açar, kullanıcıyı kuruma atar); normal kullanıcı kendi
+  kurumunu ve kullanıcılarını salt okunur görür.
+- **`driveLink` alanı kaldırıldı** ve yanlışlıkla oluşan `kullanicilar` (ASCII) koleksiyonu
+  Firestore'dan silindi.
+- **Firestore kuralları**: kullanıcı belgelerinde rol/kurum alanlarını kullanıcının kendi
+  kendine değiştirmesi engellendi; site admin tüm kullanıcıları düzenler, kurum admini kendi
+  kurumuna kullanıcı atar; `kurumlar` yazma hakkı site adminde/kendi kurumunun admininde.
+
+## [0.0.41] - 2026-12-03
+
+### Eklenen
+
+- **Paylaşılan veritabanında kullanıcı ayrımı**: tüm modül kayıtlarına `KULLANICI ID` ve
+  `KURUM ID` kolonları eklendi. `list` artık `kullaniciId` parametresiyle yalnızca o kullanıcının
+  satırlarını döner (sunucu tarafında filtreleme; başka kullanıcıların verisi istemciye hiç
+  çıkmaz), `yaz` yalnızca o kullanıcının satırlarını değiştirip diğerlerini korur (paylaşılan
+  tabloyu tamamen silme riski yok). Yazma işlemleri için `UserProfileService.getKurumId()` ile
+  kullanıcıya ait kurum kimliği üretilip Firestore'a yazılır.
+- `AppsScriptDbService.kimlikHazir()` geçidi: modüller yalnızca kimlik yüklendiğinde veritabanına
+  yazar/okur; misafir kullanımda kayıtlar cihazda kalır. `kimlikle` eylemi paylaşılan eski
+  kayıtları oturum açan kullanıcıya atar (KULLANICI ID / KURUM ID doldurma).
+
+## [0.0.40] - 2026-12-03
+
+### Düzeltilen
+
+- **Apps Script yazma isteklerindeki CORS hatası düzeltildi**: veritabanına yazan POST çağrıları
+  `Content-Type: application/json` gönderdiği için tarayıcı CORS ön uçuşu (OPTIONS) başlatıyor,
+  Apps Script web app ise OPTIONS'i yanıtlamadığından istek "NetworkError" ile düşüyordu.
+  Gövde artık saf JSON metni olarak `text/plain;charset=utf-8` ile gönderiliyor (ön uçuş
+  tetiklenmez); sunucu tarafında `JSON.parse(e.postData.contents)` değişmedi.
+
+## [0.0.39] - 2026-12-03
+
+### Değiştirilen
+
+- **Google Drive entegrasyonu kaldırıldı ve beş modül Apps Script veritabanına taşındı**:
+  Dosya, Sözleşme, HİKTB, Tutanak ve Hakediş modüllerinin kayıtları artık Google Drive
+  sayfaları yerine Apps Script web app ile erişilen Google Sheets veritabanında tutuluyor.
+  `AppsScriptDbService` modüllerin kullandığı `loadSheetRows()` / `writeSheet()` (tam yeniden
+  yazma) arayüzünü sağlıyor; otomatik yükleme ve aynalama `configured` durumuna bağlandı.
+  Hizmet metotları `loadFromDb()` / `mirrorToDb()` olarak yeniden adlandırıldı.
+- **Servis tarafına `yaz` eylemi eklendi** (`Code.gs`): başlık satırı + satırlarla tabloyu
+  baştan yazan tam yeniden yazma eylemi (secret korumalı); `kopyala` yanıtı artık gerçek hedef
+  sayfa adını döndürüyor.
+- **Kaldırılanlar**: `google-drive.service.ts` (+ spec), GIS script etiketi, girişte otomatik
+  Drive bağlantısı, profil sayfasındaki "Bağlı hesaplar" paneli, `tahakkuk.driveLink` çıkış
+  istisnası, `VITE_GOOGLE_CLIENT_ID` ortam değişkeni, Drive düğmeleri ve metinleri (profil,
+  hukuki sayfalar ve modül açıklamaları dahil).
+
+## [0.0.38] - 2026-12-03
+
+### Eklenen
+
+- **Apps Script veritabanı katmanı** (`src/app/core/apps-script-db.service.ts`): Google Sheets
+  üzerinde çalışan,Apps Script web app (`/exec`) ile konuşan isteğe bağlı veri servisi.
+  `ping`, `list`, `ekle`, `guncelle`, `sil`, `sayfalar` ve `kopyala` (kaynak e-tablodan tüm
+  sayfaları `hedefAdlar` ile ad haritalayarak kopyalama) eylemleri; okumalar GET, yazmalar saf
+  JSON gövdeyle POST. Apps Script hata sayfalarını (HTTP 200 + HTML) okunabilir `ok: false`
+  yanıtlarına çevirir; tüm istek ve hatalar `ErrorLogger` ile kaydedilir. Yapılandırma
+  `.env` içindeki `VITE_APPS_SCRIPT_URL` / `VITE_APPS_SCRIPT_SECRET` anahtarlarından okunur
+  (`APPS_SCRIPT_DB_CONFIG` injection token'ı; testlerde stub'lanır). Servisin konuştuğu Apps
+  Script kaynağı repo kökündeki `Code.gs` dosyasında tutulur (git-ignored).
+
+## [0.0.37] - 2026-12-03
+
+### Eklenen
+
+- **Ayarlar modülü** (`/modules/ayarlar`): giriş yapmış kullanıcılara açık yeni modül; üst menü
+  ve mobil menüde **Ayarlar** bağlantısıyla açılır (misafirler `/login?returnUrl=...` adresine
+  yönlendirilir). İki alt modülden oluşur:
+  - **Kullanıcı Yönetimi** (`/modules/ayarlar/kullanici-yonetimi`, varsayılan sekme):
+    Firestore `kullanıcılar` koleksiyonundan okunan **salt okunur** kullanıcı listesi —
+    e-posta, ad soyad, giriş yöntemi (E-posta/Google), son giriş tarihi ve Google Drive
+    bağlantı durumu görünür. Firestore kuralında oturum açmış kullanıcılar için koleksiyon
+    okumasına (`list`) izin verilir.
+  - **Kurum Bilgileri** (`/modules/ayarlar/kurum-bilgileri`): kurum adı (zorunlu), vergi no
+    (10-11 hane, opsiyonel), e-posta, adres, il, ilçe, telefon ve yetkili kişi alanları;
+    veriler kullanıcıya ait Firestore `kurum/{uid}` belgesinde tutulur, kaydetme ve açılışta
+    otomatik yükleme yapılır.
+
 ## [0.0.36] - 2026-12-02
 
 ### Eklenen

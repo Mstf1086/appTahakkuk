@@ -1,3 +1,24 @@
+- **Kullanıcı ayrımı**: tablolar tüm kullanıcılar arasında paylaşılır; bu yüzden her kayda
+  `KULLANICI ID` (Firebase uid) ve `KURUM ID` kolonları yazılır. `list` istekleri
+  `kullaniciId` ile filtrelenir (yalnızca kendi kayıtlarınız döner) ve `yaz` yalnızca sizin
+  satırlarınızı değiştirir. Kimlik yüklenmeden (misafir veya kurumsuz kullanıcı) veritabanına
+  yazma/okuma yapılmaz; kayıtlar cihazda kalır. Eski paylaşılan kayıtları kendinize atamak için
+  `kimlikle` eylemi kullanılır (sayfa adıyla çağrılır).### Ayarlar (/modules/ayarlar)
+
+Giriş yapmış kullanıcılara açık ayarlar modülü; üst menü ve mobil menüde **Ayarlar** bağlantısıyle
+açılır (misafirler `/login?returnUrl=...` adresine yönlendirilir). İki alt modülden oluşur:
+
+- **Kullanıcı Yönetimi** (`/modules/ayarlar/kullanici-yonetimi`, varsayılan sekme): rol bazlı
+  kullanıcı yönetimi. Site yöneticisi tüm kullanıcı ve kurumları görür; kullanıcılara rol
+  (kullanıcı / kurum yöneticisi / site yöneticisi) ve kurum atar, yeni kurum oluşturur.
+  Kurum yöneticisi kendi kurumunun kullanıcılarını görür, "Kullanıcı ekle" ile hesap açıp
+  kuruma atar ve başka bir kullanıcıyı kurum yöneticisi yapar. Normal kullanıcı kendi
+  kurumunun kullanıcılarını salt okunur görür.
+- **Kurum Bilgileri** (`/modules/ayarlar/kurum-bilgileri`): kurumunuzun bilgileri
+  `organizations/{organizationId}` Firestore belgesinde tutulur (kurum adı, vergi no, e-posta, adres, il,
+  ilçe, telefon ve yetkili kişi alanları); kurum/site yöneticisi düzenleyebilir, kurumu
+  olmayan kullanıcıya atama mesajı gösterilir.
+
 # Tahakkuk
 
 Angular 22 ve Firebase Authentication ile geliştirilen **Tahakkuk** tek sayfa uygulaması.
@@ -14,6 +35,7 @@ Hesaplama** modülü ise misafirler tarafından da giriş yapılmadan kullanıla
 - [Test ve derleme](#test-ve-derleme)
 - [Proje yapısı](#proje-yapısı)
 - [Modüller](#modüller)
+- [Apps Script veritabanı](#apps-script-veritabanı)
 - [SEO](#seo)
 - [MCP araçları](#mcp-araçları)
 - [Sorun giderme](#sorun-giderme)
@@ -22,8 +44,11 @@ Hesaplama** modülü ise misafirler tarafından da giriş yapılmadan kullanıla
 
 - **Firebase Authentication**: e-posta/şifre ile giriş, **Google ile giriş**, hesap oluşturma ve çıkış.
   Her girişte (Google veya e-posta) kullanıcı Firestore `kullanıcılar` koleksiyonuna kaydedilir.
-- **Korumalı alan**: `/profile` rotası `authGuard` ile korunur ve menülerde yalnızca giriş yapmış
-  kullanıcılara gösterilir; oturum yoksa `/login?returnUrl=...` adresine yönlendirilir.
+- **Korumalı alan**: `/profile` ve `/modules/ayarlar` rotaları `authGuard` ile korunur ve
+  menülerde yalnızca giriş yapmış kullanıcılara gösterilir; oturum yoksa
+  `/login?returnUrl=...` adresine yönlendirilir. Ayarlar modülü **Kullanıcı Yönetimi**
+  (Firestore'daki kullanıcıların salt okunur listesi) ve **Kurum Bilgileri** alt modüllerinden
+  oluşur.
 - **Misafir erişimi**: `/` (varsayılan sayfa) ve `/anasayfa` misafirlere açıktır; anasayfada
   modül kartları görünür, giriş bağlantısı üst menüde bulunur. `/modules/damga-vergisi-modulu`,
   `/modules/dosya`, `/modules/sozlesme/:recordNumber`,
@@ -38,12 +63,11 @@ Hesaplama** modülü ise misafirler tarafından da giriş yapılmadan kullanıla
 - **Damga Vergisi Hesaplama modülü**: KDV hariç fatura bedelinden damga vergisi kesintisi,
   KDV dahil fatura bedeli, tevkifat kesintisi ve ödenecek tutar hesaplanır. Modül yalnızca
   anasayfadaki yardımcı modül kartı üzerinden açılır; menülerde ve giriş ekranında listelenmez.
-- **Google Drive bağlantısı**: kullanıcı **giriş yaptığında bağlantı kendiliğinden kurulur** —
-  daha önce izin verilmişse pencere açılmadan (sessiz yenileme), ilk kezse tek seferlik onay
-  penceresiyle. Drive'ında `tahakkuk.web.app` klasörü otomatik oluşturulur. Bağlantı bilgisi
-  (token hariç) tarayıcınızda kalıcıdır; sayfa yenildiğinde veya yeni sekme açıldığında
-  bağlantı korunur, çıkışta durum sıfırlanır (kayıt silinmez). Durum ve bağlı hesap bilgileri
-  profil sayfasındaki "Bağlı hesaplar" panelinde görünür.
+- **Google Sheets tabanlı veritabanı**: modüllerin kayıtları (dosyalar, sözleşmeler, kabul
+  teklif belgeleri, tutanaklar, hakediş raporları) Apps Script web app ile erişilen tek bir
+  veritabanında tutulur; modül açılışında otomatik yüklenir, her değişiklikte sayfa baştan
+  yazılır. Yapılandırma `.env` içindeki `VITE_APPS_SCRIPT_URL` ve
+  `VITE_APPS_SCRIPT_SECRET` anahtarlarıyla yapılır.
 - **Oturum güvenliği**: 30 dakika boyunca işlem yapılmazsa oturum güvenliğiniz için otomatik
   kapatılır; fare/klavye/dokunma etkileşimi süreyi baştan başlatır.
 - **Hukuki sayfalar**: `/policy` (gizlilik politikası) ve `/terms` (kullanım koşulları) misafirler
@@ -94,7 +118,14 @@ VITE_FIREBASE_PROJECT_ID=tahakkuk-bc03b
 VITE_FIREBASE_STORAGE_BUCKET=tahakkuk-bc03b.firebasestorage.app
 VITE_FIREBASE_MESSAGING_SENDER_ID=...
 VITE_FIREBASE_APP_ID=...
-VITE_GOOGLE_CLIENT_ID=....apps.googleusercontent.com
+```
+
+Google Sheets tabanlı Apps Script veritabanı için iki değişken eklenir
+(ayrıntılar için **Apps Script veritabanı** bölümü):
+
+```dotenv
+VITE_APPS_SCRIPT_URL=https://script.google.com/macros/s/.../exec
+VITE_APPS_SCRIPT_SECRET=...
 ```
 
 `.env` dosyası git-ignored’dır ve **asla commit edilmemelidir**.
@@ -117,100 +148,48 @@ komutlarından önce otomatik çalışır (`pre*` scriptleri).
    geliştirme için varsayılan olarak izinlidir).
 4. **Firestore Database** → **Create database** (yoksa) → kuralları şu dosyadaki ile değiştirin ve
    **Publish** yapın: `firestore.rules`. Kural yalnızca giriş yapmış kullanıcının kendi
-   `kullanıcılar/{uid}` belgesini okumasına/yazmasına izin verir:
-   ```text
-   match /kullanıcılar/{uid} {
-     allow read, write: if request.auth != null && request.auth.uid == uid;
-   }
-   ```
-   Bu kural yayınlanmazsa profil kayıtları ve Drive bağlantı metadata’sı Firestore’a
+   `kullanıcılar` koleksiyonunda kullanıcı kendi belgesini okur/yazar (rol ve kurum
+   alanları hariç), site admin tüm kullanıcıları düzenler, kurum admin kendi kurumuna kullanıcı
+   atar; `kurumlar` yazma hakkı site adminde/kendi kurumunun adminindedir:
+Bu kural yayınlanmazsa profil kayıtları Firestore’a
    yazılamaz; uygulama yine çalışır, hata konsola `[Tahakkuk] [UYARI]` olarak yazılır.
 5. **Project settings → Your apps → Web** uygulamasından yapılandırma değerlerini `.env`
    dosyasına kopyalayın.
 
-## Kullanıcı profilleri (Firestore)
+## Kullanıcı profilleri ve kurumlar (Firestore)
 
-Her girişte (e-posta/şifre, Google veya oturum geri yükleme) kullanıcı `kullanıcılar/{uid}`
+Her girişte (e-posta/şifre, Google veya oturum geri yükleme) kullanıcı `users/{uid}`
 belgesine yazılır: e-posta, görünen ad, giriş sağlayıcıları ve son giriş zamanı güncellenir;
-ilk oluşturma zamanı korunur. Profildeki ad değişikliği de buraya işlenir. Google ile giriş
-yapan kullanıcıların Firebase Authentication kaydı zaten varsa Firestore belgesi de aynı
-şekilde oluşturulur. Tüm işlemler "en iyi çaba" ilkesiyledir: Firestore hatası girişi engellemez,
-yalnızca konsola kaydedilir.
+ilk oluşturma zamanı korunur. Yeni kullanıcılar **kurumsuz ve `kullanici` rolüyle** oluşturulur.
+Profildeki ad değişikliği de buraya işlenir. Tüm işlemler "en iyi çaba" ilkesiyledir:
+Firestore hatası girişi engellemez, yalnızca konsola kaydedilir.
+
+### Kurum ve rol modeli
+
+- **Kurumlar** `organizations/{organizationId}` koleksiyonunda tutulur (kurum adı, vergi no, adres,
+  iletişim bilgileri, `adminUid`). Kurum oluşturma **site yöneticisine** açıktır.
+- **Kullanıcı ataması** site yöneticisi yapar; **kurum yöneticisi** kendi kurumuna kullanıcı
+  ekler (Ayarlar → Kullanıcı Yönetimi → "Kullanıcı ekle"; hesap ikincil uygulama örneğiyle
+  açılır ve otomatik olarak kuruma atanır).
+- **Görünürlük** (Ayarlar → Kullanıcı Yönetimi): site yöneticisi tüm kullanıcı ve kurumları
+  görür; kurum yöneticisi ve normal kullanıcı yalnızca **kendi kurumunun** kullanıcılarını
+  görür (kurumsuz kullanıcılar listelenmez).
+- **Roller**: `siteAdmin` (her şey), `kurumAdmin` (kendi kurumu: kullanıcı ekleme, kurum
+  yöneticisi atama, kurum bilgilerini düzenleme), `kullanici` (salt okunur).
+- **Kurum Bilgileri** formu `organizations/{organizationId}` belgesine yazar; kurumu olmayan kullanıcıya
+  "kurum atanmadı" mesajı çıkar, yalnızca kurum/site yöneticisi düzenleyebilir.
 
 ## Google ile giriş
 
 Login ekranındaki **Google ile giriş yap** düğmesi `signInWithPopup` ile Firebase'in kendi
-OAuth akışını kullanır; Drive bağlantısından bağımsızdır. Gereken tek yapılandırma:
+OAuth akışını kullanır. Gereken tek yapılandırma:
 
 1. [Firebase Console](https://console.firebase.google.com/) → **Authentication → Sign-in method** →
    **Google**'ı etkinleştirin (e-posta adresinizi "developer e-postası" olarak seçebilirsiniz).
 2. Firebase Authentication → **Settings → Authorized domains** içinde yayın alan adınız
    (ör. `tahakkuk.web.app`) bulunmalı; `localhost` geliştirme için varsayılan olarak içerindedir.
 
-Google ile giriş yapan kullanıcının Firebase hesabı otomatik oluşturulur; bu hesap ile
-profil sayfasından Google Drive'a bağlanılabilir.
-
-## Google Drive yapılandırması
-
-Kullanıcı **giriş yaptığında** uygulama Google Identity Services (GIS) ile OAuth 2.0 erişim
-token'ı alır ve Drive API v3 ile `tahakkuk.web.app` klasörünü oluşturur. Daha önce izin
-verilmişse pencere açılmadan sessiz yenileme yapılır; ilk kezte tek seferlik onay penceresi
-açılır. Profil sayfasındaki **Google Drive'a bağlan** düğmesi de aynı akışı kurar.
-
-1. [Google Cloud Console](https://console.cloud.google.com/) → yeni veya mevcut bir proje seçin.
-2. **APIs & Services → Library** → **Google Drive API** ve **Google Sheets API**
-   etkinleştirin (Drive dosyası oluşturma ve tabloya satır ekleme için ikisi de gerekir).
-3. **APIs & Services → OAuth consent screen** → External. Publishing status **Testing**
-   (varsayılan) iken Drive'a bağlanmaya çalışan **her Google hesabının Test users
-   listesinde olması gerekir**; listede olmayan hesap "Error 403: access_denied" ile
-   reddedilir. Kendi hesabınızı (ve bağlanacak diğer hesapları) **Test users** listesine
-   ekleyin. Kalıcı çözüm için **Publish app** ile yayın durumunu Production yapın; ancak
-   `drive.file` "sensitive" kapsamı olduğu için Google doğrulama (verification) ister.
-4. **APIs & Services → Credentials → Create credentials → OAuth client ID → Web application**:
-   - **Authorized JavaScript origins**: `http://localhost:4200` ve yayın alan adınız
-     (ör. `https://tahakkuk.web.app`).
-5. İstemci kimliğini `.env` dosyasına `VITE_GOOGLE_CLIENT_ID=...` olarak yazın ve
-   `npm run env:generate` çalıştırın.
-
-Kapsam (`scope`): `https://www.googleapis.com/auth/drive.file`, `email`, `profile`. `drive.file`
-kapsamı yalnızca uygulamanın oluşturduğu dosyalara erişir; kullanıcının mevcut Drive içeriği
-okunmaz. Bağlantı bilgisi (hesap e-postası, klasör kimliği, bağlantı tarihi; token değil) hem
-Firestore'daki `kullanıcılar/{uid}` belgesine hem de aynı tarayıcıda hızlı geri yükleme için
-`localStorage` üzerine yazılır. Erişim token'ı hiçbir zaman saklanmaz; sayfa yenilendiğinde veya
-yeni bir cihazda giriş yapıldığında mevcut izinle sessizce yenilenir — giriş sonrası bu yenileme
-yapılamazsa onay penceresi açılmaz, kullanıcı modüllerdeki **"Google Drive'a bağlan"** düğmesiyle
-bağlantıyı kendisi kurar. Onay penceresi yalnızca ilk bağlantıda (bağlantı kaydı yoksa) açılır.
-Elle "Bağlantıyı kaldır"
-yapıldığında Firestore kaydı ve yerel kayıt silinir; çıkışta (elle veya 30 dakika işlem
-yapılmaması sonrası otomatik) yalnızca yerel kayıt korunur, Drive bağlantı durumu sıfırlanır.
-
-Uygulama Drive'ında üç Google Sheets tablosu tutulur: Dosya Modülü için **dosyalar**,
-Sözleşme Modülü için **sözleşmeler**, HİKTB modülü için **hizmet işleri kabul teklif belgeleri**.
-Her biri değişiklikte başlık satırıyla baştan yazılır (`GoogleDriveService.writeSheet`),
-okuma `loadSheetRows` ile yapılır.
-
-Consent screen doğrulamasında istenen bağlantılar uygulama içinde yayınlanır:
-`https://tahakkuk.web.app/policy` (gizlilik politikası) ve
-`https://tahakkuk.web.app/terms` (kullanım koşulları).
-
-Profil sayfasında bağlantı durumu, bağlı Google hesabı ve klasör bilgisi "Bağlı hesaplar"
-panelinde gösterilir.
-
-Google penceresinde hangi hesap seçilirse bağlantı o hesaba yapılır; Firebase e-postasıyla
-aynı olması gerekmez ve pencerede hesap oluşturmak da mümkündür.
-
-> Not: Google penceresinde **"Erişim engellendi: ... Google doğrulama sürecini tamamlamadı.
-> Uygulama şu anda test edilmektedir. Yalnızca geliştirici tarafından onaylanan test
-> kullanıcıları uygulamaya erişebilir. (Error 403: access_denied)"** görürseniz: OAuth consent
-> screen yayın durumu Testing'dir ve izin veren Google hesabı Test users listesinde değildir.
-> Cloud Console → APIs & Services → OAuth consent screen → **Test users** bölümüne ilgili
-> hesabı ekleyin (anında etkili, dağıtım gerekmez) veya uygulamayı Production olarak yayınlayın.
-
-> Not: `src/index.html` içindeki `accounts.google.com/gsi/client` scripti sayfa yüklenirken
-> çalışır. Butona basıldığında scriptin hazırlanmadığı görülürse uygulama, ölü scripti
-> sayfadan sökerek toplam 2 kez (her biri 20 sn) yeniden yüklemeyi dener. Google'a erişimin
-> engellendiği ağlarda (bazı VPN/ISP yapılandırmaları) bağlantı kurulamaz; bu durumda hata
-> mesajı ağ erişimini kontrol etmenizi önerir.
+Google ile giriş yapan kullanıcının Firebase hesabı otomatik oluşturulur.
 
 ## Çalıştırma
 
@@ -240,6 +219,9 @@ Uygulamada:
   (menülerde listelenmez).
 - `/profile` → giriş yapmış kullanıcıların profil bilgileri (korumalı; menüde yalnızca giriş
   yapmışlara görünür).
+- `/modules/ayarlar` → ayarlar modülü (korumalı; menüde yalnızca giriş yapmışlara görünür).
+  Alt modüller: `/modules/ayarlar/kullanici-yonetimi` (varsayılan) ve
+  `/modules/ayarlar/kurum-bilgileri`.
 - `/policy` → gizlilik politikası (herkese açık; OAuth doğrulamasında kullanılan adres).
 - `/terms` → kullanım koşulları (herkese açık; OAuth doğrulamasında kullanılan adres).
 
@@ -286,7 +268,7 @@ Uygulamada tüm hatalar tek bir merkezden (`src/app/core/error-logger.ts`) konso
 Çıktı biçimi her yerde aynıdır:
 
 ```text
-[Tahakkuk] [HATA] Drive bağlantısı kurulamadı | 2026-11-24T09:00:00.000Z | Error: TOKEN_WAIT_TIMEOUT
+[Tahakkuk] [HATA] Veritabanı "dosyalar" sayfasına yazma başarısız | 2026-11-24T09:00:00.000Z | Error: ...
 ```
 
 - `[HATA]` / `[UYARI]` — kayıt seviyesi; ardından hata bağlamı, ISO zaman damgası ve hata adı/mesajı gelir.
@@ -318,7 +300,6 @@ src/
 │   │   ├── error-handler.ts       # Global hata yakalayıcı (Angular ErrorHandler)
 │   │   ├── error-logger.ts        # Merkezi hata günlüğü: [Tahakkuk] önekiyle konsola yazar
 │   │   ├── global-error-listeners.ts # window.onerror / unhandledrejection dinleyicileri
-│   │   ├── google-drive.service.ts # Google Drive yetkilendirme ve klasör oluşturma
 │   │   ├── seo.service.ts         # Başlık, meta, Open Graph, canonical
 │   │   ├── app-info.ts            # package.json'dan sürüm bilgisi
 │   │   └── firebase.ts            # Firebase başlatma (tek nokta)
@@ -328,11 +309,11 @@ src/
 │   ├── features/
 │   │   ├── login/*                # Giriş ve hesap oluşturma
 │   │   ├── home/*                 # Anasayfa: ana ve yardımcı modül kartları
-│   │   ├── profile/*              # Profil düzenleme + bağlı hesaplar (Google Drive)
+│   │   ├── profile/*              # Profil (ad soyad) düzenleme
 │   │   ├── legal/*                 # Gizlilik politikasi (/policy) ve kullanim koşullari (/terms)
 │   │   ├── modules/stamp-tax/*    # Damga vergisi hesaplama (herkese açık)
-│   │   ├── modules/documents/*    # Dosya modülü: kayıt listesi, popup menüler, Drive sheet
-│   │   ├── modules/contracts/*    # Sözleşme modülü: kayda bağlı sözleşmeler, Drive sheet
+│   │   ├── modules/documents/*    # Dosya modülü: kayıt listesi, popup menüler, veritabanı sayfası
+│   │   ├── modules/contracts/*    # Sözleşme modülü: kayda bağlı sözleşmeler, veritabanı sayfası
 │   │   ├── modules/hiktb/*        # HİKTB modülü: sözleşmeye bağlı kabul teklif belgeleri
 │   ├── app.routes.ts              # Rotalar (public + korumalı)
 │   └── app.config.ts              # Provider'lar, Türkçe locale
@@ -344,12 +325,12 @@ src/
 
 ### Dosya Modülü (`/modules/dosya`)
 
-İş kayıtlarını yönetmek ve Google Drive'a aktarmak için:
+İş kayıtlarını yönetmek için:
 
 - **Kayıt listesi**: kayıtlar tablo halinde listelenir (işin adı, türü, usulü, usul detayı, alım
   tarihi, durum, DOSYA ID). Her kayıt, `DOS-000001` biçiminde benzersiz bir kimlik alır; her
   satırda **"Sözleşme Aç"** düğmesi o kaydın sözleşme listesini açar.
-- **Menu**: `Yeni kayıt`, `Düzenle`, `Sil` ve gerektiğinde `Google Drive'a bağlan` düğmeleri
+- **Menu**: `Yeni kayıt`, `Düzenle` ve `Sil` düğmeleri
   (bağlan düğmesi yalnızca oturum izni tazelenemediğinde görünür).
 - **Popup akışı**: `Düzenle` ve `Sil` bir seçim penceresi açar; listeden kayıt seçilip onay
   verdiğinizde işlem uygulanır. `Yeni kayıt` ve düzenleme formu doğrulama şemasına
@@ -358,10 +339,10 @@ src/
 - **Alanlar**: işin adı, türü (Mal/Hizmet/Yapım), usulü (İhale/Doğrudan Temin/Diğer) ve usule
   bağlı alt seçenekler (ihale: Açık İhale, Pazarlık 21-A/21-B/21-D; doğrudan temin:
   22A/22B/22C), alım tarihi ve isteğe bağlı açıklama.
-- **Otomatik Drive senkronizasyonu**: Bağlantı kurulduğunda Drive'daki **dosyalar** tablosunun
+- **Otomatik veritabanı senkronizasyonu**: Modül açıldığında **dosyalar** sayfasının
   veri satırları otomatik yüklenir (aynı kayıt iki kez eklenmez; erişim token'ı sayfa
   yenilemesiyle kaybolduğu için servis izni sessizce yeniler, `prompt: 'none'` — sessiz yenileme
-  olmazsa onay penceresi açılmaz, "Google Drive'a bağlan" düğmesi görünür). Kayıt
+  kayıtlar sayfa yenilemesinde yeniden kurulur). Kayıt
   eklendiğinde, düzenlendiğinde veya silindiğinde tablo **baştan yazılır**: `tahakkuk.web.app`
   klasöründe (yoksa oluşturulur) tablo içeriği temizlenir, başlık satırı ve tüm kayıtlar
   güncel haliyle yazılır — böylece silinen kayıtlar tabloda geride kalmaz. Sessiz yenileme
@@ -380,16 +361,16 @@ listeye girmek için dosya kaydına ihtiyaç duyduğunuzdan erişim Dosya Modül
 - **Sözleşme listesi**: kayda bağlı sözleşmeler tablo halinde listelenir (Sözleşme ID, firma
   adı, vergi no, tutar, tarih). Sözleşmeler `SOZ-000001` biçiminde benzersiz kimlik alır ve
   DOSYA ID'ye göre artan sıralanır.
-- **Menu**: `Yeni sözleşme`, `Sil` ve gerektiğinde `Google Drive'a bağlan` düğmeleri.
+- **Menu**: `Yeni sözleşme` ve `Sil` düğmeleri.
 - **Sözleşme formu**: firma adı, vergi no (10-11 haneli rakam), sözleşme tutarı (Türkçe sayı
   biçimi, örn. `12.500,75`) ve sözleşme tarihi (`YYYY-AA-GG`); hatalı alanlar form altında
   Türkçe gösterilir.
-- **Otomatik Drive senkronizasyonu**: Modül açıldığında Drive'daki **sözleşmeler** tablosunun
+- **Otomatik veritabanı senkronizasyonu**: Modül açıldığında **sözleşmeler** sayfasının
   veri satırları (başlık satırı atlanarak) otomatik yüklenir; sözleşme eklendiğinde veya
   silindiğinde tablo, Dosya Modülü'ndeki gibi başlık satırıyla **baştan yazılır**.
-- **Depolama**: sözleşmeler tarayıcıda kalıcı olarak tutulmaz; tablo okuması Drive
-  üzerinden yapılır, yerel liste sayfa yenilemesinde Drive'dan yeniden kurulur.
-- **Tablolar okunurken "Yükleniyor…"**: Drive'dan kayıtlar gelene kadar listenin olduğu
+- **Depolama**: sözleşmeler tarayıcıda kalıcı olarak tutulmaz; tablo okuması veritabanı
+  üzerinden yapılır, yerel liste sayfa yenilemesinde oradan yeniden kurulur.
+- **Tablolar okunurken "Yükleniyor…"**: kayıtlar gelene kadar listenin olduğu
   yerde hareketli bir gösterge belirir; yükleme bitince tablo yerini alır.
 
 ### Hizmet İşleri Kabul Teklif Belgesi (`/modules/hiktb/:recordNumber/:contractId`)
@@ -425,7 +406,7 @@ düzenlemek için; erişim yalnızca Sözleşme Modülü listesindeki **"Belge A
   şekilde yazdırılır.
 - **Düzenle ve Sil**: "Yeni belge" düğmesiyle aynı düğme çubuğundadır ve "Belge göster" ile
   açılan belge üzerinde çalışır; açık belge yoksa devre dışıdır. **Düzenle** belgeyi form
-  alanlarıyla açar, güncelleme Drive tablosuna yazılır. Yeni belge eklendikten sonra belge
+  alanlarıyla açar, güncelleme veritabanındaki sayfaya yazılır. Yeni belge eklendikten sonra belge
   penceresi kendiliğinden açılır.
 - **Belge ID**: `HİKTB-000001` biçiminde benzersiz kimlik alır ve tabloda BELGE ID sütununda
   görünür; sıralama ve tekilleştirme bu kimliğe göre yapılır.
@@ -433,7 +414,7 @@ düzenlemek için; erişim yalnızca Sözleşme Modülü listesindeki **"Belge A
   süresi, bitirilme tarihleri, süre uzatımları, ön inceleme tarihi, dilekçe tarihi, talimat
   veren, günün tarihi, görevli bilgileri ve unvanları doldurulur. Zorunlu alanlar boşsa
   form altında Türkçe hata gösterilir.
-- **Otomatik Drive senkronizasyonu**: modül açıldığında Drive'daki
+- **Otomatik veritabanı senkronizasyonu**: modül açıldığında veritabanındaki
   **hizmet işleri kabul teklif belgeleri** tablosu otomatik yüklenir; belge eklendiğinde,
   güncellendiğinde veya silindiğinde tablo başlık satırıyla **baştan yazılır**. Tablolar
   okunurken liste yerinde "Yükleniyor…" göstergesi belirir.
@@ -446,7 +427,7 @@ Bir kabul teklif belgesine bağlı kabul tutanağı (KİK057.0/H) düzenlemek i�
 listesindeki **"Tutanak Aç"** düğmesiyledir:
 
 - **Erişim kuralı**: dosya kaydı ve sözleşme teklif belgesiyle aynı kuralla doğrulanır; adres
-  geçersizse kullanıcı yönlendirilir. Tutanağın bağlı olduğu teklif belgesi Drive'daki
+  geçersizse kullanıcı yönlendirilir. Tutanağın bağlı olduğu teklif belgesi veritabanındaki
   **hizmet işleri kabul teklif belgeleri** tablosundan çözümlenir; bulunamazsa modül uyarı
   gösterir ve **"Belgeye dön"** düğmesi HİKTB modülüne geri götürür.
 - **Tutanak listesi**: bağlı belgeye kayıtlı tutanaklar tablo halinde listelenir (TUTANAK ID,
@@ -472,7 +453,7 @@ listesindeki **"Tutanak Aç"** düğmesiyledir:
   başkanı/üyeleri, muayene yeri ve tarih aralığı, ANCAK notu, itibari bitiş tarihi, onay
   makamı, nüsha sayısı, tarih ve komisyon görüşleri doldurulur. Zorunlu alanlar boşsa form
   altında Türkçe hata gösterilir.
-- **Otomatik Drive senkronizasyonu**: modül açıldığında Drive'daki
+- **Otomatik veritabanı senkronizasyonu**: modül açıldığında veritabanındaki
   **hizmet işleri kabul tutanakları** tablosu otomatik yüklenir; tutanak eklendiğinde,
   güncellendiğinde veya silindiğinde tablo başlık satırıyla **baştan yazılır**.
 - **Hakediş Aç**: her tutanak satırındaki **"Hakediş Aç"** düğmesi o tutanağa bağlı hakediş
@@ -483,7 +464,7 @@ listesindeki **"Tutanak Aç"** düğmesiyledir:
 Bir kabul tutanağına bağlı hakediş raporu (KİK hakediş düzeni) düzenlemek için; erişim Tutanak
 modülü listesindeki **"Hakediş Aç"** düğmesiyledir:
 
-- **Bağlantı**: tutanak Drive'daki **hizmet işleri kabul tutanakları** tablosundan çözümlenir;
+- **Bağlantı**: tutanak veritabanındaki **hizmet işleri kabul tutanakları** sayfasından çözümlenir;
   bulunamazsa modül uyarı gösterir ve **"Tutanağa dön"** düğmesi Tutanak modülüne geri götürür.
   Raporun hakediş dönemi, belge adı, komisyon başkanı, bu hakediş bedeli ve net ödenecek tutarı
   listede görünür; yeni raporda tutanağın diğer raporlarının toplamı "önceki hakedişler"
@@ -506,9 +487,25 @@ modülü listesindeki **"Hakediş Aç"** düğmesiyledir:
   hakedişler toplamı, KDV oranı (%20 varsayılan), stopaj oranı (%20 varsayılan), avans mahsubu,
   rapor tarihi (tutanak tarihinden öndoldurulur) ve açıklama. Zorunlu alanlar boşsa form
   altında Türkçe hata gösterilir.
-- **Otomatik Drive senkronizasyonu**: modül açıldığında Drive'daki **hakediş raporları**
+- **Otomatik veritabanı senkronizasyonu**: modül açıldığında veritabanındaki **hakediş raporları**
   tablosu otomatik yüklenir; rapor eklendiğinde, güncellendiğinde veya silindiğinde tablo
   başlık satırıyla **baştan yazılır**.
+
+### Ayarlar (`/modules/ayarlar`)
+
+Giriş yapmış kullanıcılara açık ayarlar modülü; üst menü ve mobil menüde **Ayarlar** bağlantısıyla
+açılır (misafirler `/login?returnUrl=...` adresine yönlendirilir). İki alt modülden oluşur:
+
+- **Kullanıcı Yönetimi** (`/modules/ayarlar/kullanici-yonetimi`, varsayılan sekme): Firebase
+  Authentication ile giriş yapan kullanıcıların **salt okunur** listesi. Firestore
+  `kullanıcılar` koleksiyonu okunur; e-posta, ad soyad, giriş yöntemi (E-posta/Google), son giriş
+  tarihini görünür. Düzenleme yapılamaz; profil güncellemeleri
+  profil sayfasından yapılır.
+- **Kurum Bilgileri** (`/modules/ayarlar/kurum-bilgileri`): kurumunuzun bilgileri giriş yapmış
+  kullanıcıya ait Firestore `kurum` belgesinde (`kurum/{uid}`) tutulur. Kurum adı (zorunlu),
+  vergi no (10-11 hane, opsiyonel), e-posta, adres, il, ilçe, telefon ve yetkili kişi alanları
+  düzenlenir; **Kaydet** ile Firestore'a yazılır, modül açılışında mevcut bilgiler otomatik
+  yüklenir.
 
 ### Biçimler
 
@@ -533,6 +530,35 @@ Tutarlar kuruş hassasiyetinde yuvarlanır ve `555.555,00` biçiminde gösterili
 kullanılmaz). Girdiler boş açılır, `555.555,00` örneği placeholder olarak görünür ve hata
 mesajı için ayrılan satır sabit yüksekliktedir (sayfa kaymaz). Modül giriş gerektirmez; yalnızca
 anasayfadaki yardımcı modül kartı üzerinden erişilir (menülerde ve giriş ekranında listelenmez).
+
+## Apps Script veritabanı
+
+İsteğe bağlı, Google Sheets tabanlı bir veritabanı katmanı. Uygulama bu katmanı
+`AppsScriptDbService` üzerinden kullanır (`src/app/core/apps-script-db.service.ts`):
+
+- **Yapılandırma**: `.env` içindeki `VITE_APPS_SCRIPT_URL` (web app `/exec` adresi) ve
+  `VITE_APPS_SCRIPT_SECRET` (yazma eylemleri için paylaşılan gizli anahtar) anahtarları;
+  `scripts/generate-env.mjs` bunları `environment.appsScript` altına yazar.
+- **Eylemler**: `ping`, `list`, `ekle`, `guncelle`, `sil`, `sayfalar` (kaynak keşfi) ve
+  `kopyala` (kaynak e-tablodan tüm sayfaları kopyalama; `hedefAdlar` ile ad haritalama).
+  Okuma çağrıları GET, yazma çağrıları saf JSON gövdeyle POST atar; script’in 302 yönlendirmesini
+  `fetch` kendisi takip eder.
+- **Hata davranışı**: Apps Script hataları HTTP 200 ile HTML sayfası döndürür; servis yanıtı
+  ayrıştırıp içindeki okunabilir mesajı `ok: false` + `error` olarak döner, tüm hataları
+  `ErrorLogger` ile kaydeder.
+- **Script kaynağı**: `Code.gs` (repo kökü, `.gitignore`’da) — Google editörüne yapıştırılıp
+  *Deploy → New deployment → Web app* (access: Anyone, execute as: Me) ile yayınlanır.
+  Kapsamların güncellenmesi için mevcut dağıtımı düzenlemek yerine **yeni dağıtım** oluşturmak
+  gerekir.
+- **Kotalar/performans**: çağrı başına ~0,2–4 saniye (soğuk başlama dahil); consumer hesap
+  günlük çalışma süresi kotası vardır — yüksek hacimli ekranlarda yerel önbellek kullanılması
+  önerilir.
+- **Kullanıcı ayrımı**: tablolar tüm kullanıcılar arasında paylaşılır; bu yüzden her kayda
+  `KULLANICI ID` (Firebase uid) ve `KURUM ID` kolonları yazılır. `list` istekleri `kullaniciId`
+  ile filtrelenir (yalnızca kendi kayıtlarınız döner) ve `yaz` yalnızca sizin satırlarınızı
+  değiştirir. Kimlik yüklenmeden (misafir) veritabanına yazma/okuma yapılmaz; kayıtlar
+  cihazda kalır. Eski paylaşılan kayıtları kendinize atamak için `kimlikle` eylemi
+  kullanılır (sayfa adıyla çağrılır).
 
 ## SEO
 
@@ -562,15 +588,12 @@ bölümüne bakın.
 | --- | --- |
 | “Firebase yapılandırması eksik” uyarısı | `.env` dosyasını oluşturup `npm run env:generate` çalıştırın. |
 | Yayında “Firebase Hosting Setup Complete / Welcome to Firebase Hosting” sayfası görünüyor | `firebase.json` → `hosting.public` değeri `dist/tahakkuk/browser` olmalı; `npm run build` sonrası yeniden `firebase deploy --only hosting` çalıştırın. |
-| Yayında Google Drive bağlantısı başarısız | Cloud Console → Web client → **Authorized JavaScript origins** içine `https://tahakkuk.web.app` ekleyin. |
 | Giriş yapılamıyor | Firebase Console → Authentication → Email/Password etkin mi? |
 | `auth/operation-not-allowed` | Aynı ayar: Email/Password sağlayıcısı açık olmalı. |
 | `auth/domain-not-authorized` | Authorized domains listesine alan adınızı ekleyin. |
 | Değişiklikler görünmüyor | `npm start` çalışıyor mu? `npm run env:generate` sonrası yeniden başlatın. |
 | “Google OAuth istemci kimliği yapılandırılmamış” | `.env` içine `VITE_GOOGLE_CLIENT_ID` ekleyip `npm run env:generate` çalıştırın. |
-| Google ile yetkilendirme penceresi açılmıyor | Cloud Console → Credentials → Web client → **Authorized JavaScript origins** içine `http://localhost:4200` ekleyin; Drive API etkin olmalı. |
 | Yetkilendirme 45 sn sonra “pencere yanıt vermedi” hatası veriyor | Pencere pop-up engelleyicide açıldıysa izne basın; yoksa bulundüğunuz adresin (ör. `http://localhost:4200`) **Authorized JavaScript origins** listesinde olduğunu ve OAuth consent ekranında hesabınızın **Test users** listesinde olduğunu kontrol edin. |
-| Drive klasörü oluşmuyor | OAuth consent screen → Test users listesinde hesabınız olsun; `drive.file` kapsamı için ek izin gerekmez. |
 | Bir işlem hata veriyor ama sebebi belli değil | Tüm hatalar tarayıcı konsoluna `[Tahakkuk] [HATA] <bağlam> | <zaman> \| <hata>` biçiminde yazılır (hata ayrıntısı ve yığın iziyle birlikte); geliştirici araçları → Console sekmesinde `[Tahakkuk]` ile filtreleyin. |
 
 ## İlgili belgeler

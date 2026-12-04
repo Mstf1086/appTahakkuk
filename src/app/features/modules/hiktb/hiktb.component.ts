@@ -3,11 +3,8 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AuthService } from '../../../core/auth.service';
 import { ErrorLogger } from '../../../core/error-logger';
-import {
-  GoogleDriveService,
-  HIKTB_SHEET_NAME,
-  toDriveErrorMessage,
-} from '../../../core/google-drive.service';
+import { AppsScriptDbService, toSyncErrorMessage } from '../../../core/apps-script-db.service';
+import { HIKTB_SHEET_NAME } from '../../../core/sheet-names';
 import { SeoService } from '../../../core/seo.service';
 import { DocumentsService } from '../documents/documents.service';
 import { DocumentRecord } from '../documents/document-record';
@@ -43,7 +40,7 @@ export class HiktbComponent {
   private readonly seoService = inject(SeoService);
   private readonly logger = inject(ErrorLogger);
   private readonly documentsService = inject(DocumentsService);
-  private readonly drive = inject(GoogleDriveService);
+  readonly db = inject(AppsScriptDbService);
 
   readonly user = this.authService.user;
   readonly records = this.documentsService.records;
@@ -122,22 +119,21 @@ export class HiktbComponent {
     this.seoService.setPage({
       title: 'Hizmet İşleri Kabul Teklif Belgesi | Tahakkuk',
       description:
-        'Hizmet işleri kabul teklif belgesini (KİK056.0/H) sözleşme kaydına bağlı olarak düzenleyin; belge Google Drive\'daki "hizmet işleri kabul teklif belgeleri" tablosuna kaydedilir.',
+        'Hizmet işleri kabul teklif belgesini (KİK056.0/H) sözleşme kaydına bağlı olarak düzenleyin; belge veritabanındaki "hizmet işleri kabul teklif belgeleri" sayfasına kaydedilir.',
       keywords:
-        'hizmet işleri kabul teklif belgesi, KİK056.0/H, kabul teklif, sözleşme, google drive',
+        'hizmet işleri kabul teklif belgesi, KİK056.0/H, kabul teklif, sözleşme',
       path: '/modules/hiktb',
     });
 
-    // Belge listesi Drive'dan yalnızca sözleşme doğrulaması tamamlandıktan sonra okunur;
+    // Belge listesi veritabanından yalnızca sözleşme doğrulaması tamamlandıktan sonra okunur;
     // doğrulama hatasında (yanlış sözleşme ya da mal/yapım işi) yükleme yapılmaz.
     effect(() => {
       const contract = this.contract();
-      const linked = this.drive.isLinked() && this.drive.hasSessionToken();
-      if (this.autoLoaded() || this.loading() || !linked || !contract) {
+      if (this.autoLoaded() || this.loading() || !this.db.kimlikHazir() || !contract) {
         return;
       }
       this.autoLoaded.set(true);
-      void this.loadFromDrive();
+      void this.loadFromDb();
     });
   }
 
@@ -274,7 +270,7 @@ export class HiktbComponent {
       this.modal.set('closed');
       this.saveError.set('');
       this.saveMessage.set('Belge güncellendi.');
-      void this.mirrorToDrive();
+      void this.mirrorToDb();
       return;
     }
 
@@ -284,7 +280,7 @@ export class HiktbComponent {
     this.modal.set('closed');
     this.saveError.set('');
     this.saveMessage.set('Belge eklendi.');
-    void this.mirrorToDrive();
+    void this.mirrorToDb();
   }
 
   confirmDelete(): void {
@@ -299,46 +295,42 @@ export class HiktbComponent {
         this.shownBelgeId.set(null);
       }
       this.saveMessage.set('Belge silindi.');
-      void this.mirrorToDrive();
+      void this.mirrorToDb();
     }
     this.closeModal();
   }
 
-  async loadFromDrive(): Promise<void> {
+  async loadFromDb(): Promise<void> {
     this.saveMessage.set('');
     this.saveError.set('');
     this.loading.set(true);
 
     try {
-      if (!this.drive.isLinked()) {
-        await this.drive.connect();
-        if (!this.drive.isLinked()) {
-          return;
-        }
-        this.autoLoaded.set(true);
-      }
-      const rows = await this.drive.loadSheetRows(HIKTB_SHEET_NAME, [...HIKTB_SHEET_HEADERS]);
+      const rows = await this.db.loadSheetRows(HIKTB_SHEET_NAME, [...HIKTB_SHEET_HEADERS]);
       this.allBelgeler.set(sortHiktb(loadHiktb(rows)));
-      this.saveMessage.set('Drive\'daki "hizmet işleri kabul teklif belgeleri" tablosu yüklendi.');
+      this.saveMessage.set('Veritabanındaki "hizmet işleri kabul teklif belgeleri" sayfası yüklendi.');
     } catch (error) {
-      this.logger.error('Drive\'dan belge yükleme başarısız', error);
-      this.saveError.set(toDriveErrorMessage(error));
+      this.logger.error('Veritabanından belge yükleme başarısız', error);
+      this.saveError.set(toSyncErrorMessage(error));
     } finally {
       this.loading.set(false);
     }
   }
 
-  private async mirrorToDrive(): Promise<void> {
+  private async mirrorToDb(): Promise<void> {
+    if (!this.db.kimlikHazir()) {
+      return;
+    }
     try {
-      await this.drive.writeSheet(
+      await this.db.writeSheet(
         HIKTB_SHEET_NAME,
         [...HIKTB_SHEET_HEADERS],
         this.allBelgeler().map((record) => toHiktbSheetRow(record)),
       );
       this.saveError.set('');
     } catch (error) {
-      this.logger.error('Drive "hizmet işleri kabul teklif belgeleri" tablosuna yazma başarısız', error);
-      this.saveError.set(toDriveErrorMessage(error));
+      this.logger.error('Veritabanı "hizmet işleri kabul teklif belgeleri" sayfasına yazma başarısız', error);
+      this.saveError.set(toSyncErrorMessage(error));
     }
   }
 

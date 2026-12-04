@@ -5,7 +5,8 @@ import { Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/auth.service';
 import { ErrorLogger } from '../../../core/error-logger';
-import { GoogleDriveService, HIKTB_SHEET_NAME, toDriveErrorMessage } from '../../../core/google-drive.service';
+import { AppsScriptDbService, toSyncErrorMessage } from '../../../core/apps-script-db.service';
+import { HIKTB_SHEET_NAME } from '../../../core/sheet-names';
 import { SeoService } from '../../../core/seo.service';
 import { DocumentsService } from '../documents/documents.service';
 import { DocumentRecord } from '../documents/document-record';
@@ -40,7 +41,7 @@ export class TutanakComponent {
   private readonly seoService = inject(SeoService);
   private readonly logger = inject(ErrorLogger);
   private readonly documentsService = inject(DocumentsService);
-  private readonly drive = inject(GoogleDriveService);
+  readonly db = inject(AppsScriptDbService);
   private readonly tutanakService = inject(TutanakService);
 
   readonly user = this.authService.user;
@@ -147,20 +148,19 @@ export class TutanakComponent {
     this.seoService.setPage({
       title: 'Hizmet İşleri Kabul Tutanağı | Tahakkuk',
       description:
-        'Hizmet işleri kabul tutanağını (KİK057.0/H) bir kabul teklif belgesine bağlı olarak düzenleyin; kayıt Google Drive\'daki "hizmet işleri kabul tutanakları" tablosuna işlenir.',
+        'Hizmet işleri kabul tutanağını (KİK057.0/H) bir kabul teklif belgesine bağlı olarak düzenleyin; kayıt veritabanındaki "hizmet işleri kabul tutanakları" sayfasına işlenir.',
       keywords:
-        'hizmet işleri kabul tutanağı, KİK057.0/H, muayene ve kabul komisyonu, sözleşme, google drive',
+        'hizmet işleri kabul tutanağı, KİK057.0/H, muayene ve kabul komisyonu, sözleşme',
       path: '/modules/tutanak',
     });
 
-    // Tutanak listesi ve bağlı teklif belgesi, Drive bağlantısı tamamlandıktan sonra okunur.
+    // Tutanak listesi ve bağlı teklif belgesi, veritabanı yapılandırılmışken okunur.
     effect(() => {
-      const linked = this.drive.isLinked() && this.drive.hasSessionToken();
-      if (this.autoLoaded() || this.loading() || !linked) {
+      if (this.autoLoaded() || this.loading() || !this.db.kimlikHazir()) {
         return;
       }
       this.autoLoaded.set(true);
-      void this.loadFromDrive();
+      void this.loadFromDb();
     });
   }
 
@@ -334,7 +334,7 @@ export class TutanakComponent {
       this.modal.set('closed');
       this.saveError.set('');
       this.saveMessage.set('Tutanak güncellendi.');
-      void this.mirrorToDrive();
+      void this.mirrorToDb();
       return;
     }
 
@@ -344,7 +344,7 @@ export class TutanakComponent {
     this.modal.set('closed');
     this.saveError.set('');
     this.saveMessage.set('Tutanak eklendi.');
-    void this.mirrorToDrive();
+    void this.mirrorToDb();
   }
 
   confirmDelete(): void {
@@ -359,47 +359,43 @@ export class TutanakComponent {
         this.shownTutanakId.set(null);
       }
       this.saveMessage.set('Tutanak silindi.');
-      void this.mirrorToDrive();
+      void this.mirrorToDb();
     }
     this.closeModal();
   }
 
-  async loadFromDrive(): Promise<void> {
+  async loadFromDb(): Promise<void> {
     this.saveMessage.set('');
     this.saveError.set('');
     this.loading.set(true);
 
     try {
-      if (!this.drive.isLinked()) {
-        await this.drive.connect();
-        if (!this.drive.isLinked()) {
-          return;
-        }
-        this.autoLoaded.set(true);
-      }
       // Tutanak listesi ile bağlı kabul teklif belgesi birlikte yüklenir.
       const [belgeRows, tutanakRows] = await Promise.all([
-        this.drive.loadSheetRows(HIKTB_SHEET_NAME, [...HIKTB_SHEET_HEADERS]),
-        this.tutanakService.loadFromDrive(),
+        this.db.loadSheetRows(HIKTB_SHEET_NAME, [...HIKTB_SHEET_HEADERS]),
+        this.tutanakService.loadFromDb(),
       ]);
       this.belgeler.set(sortHiktb(loadHiktb(belgeRows)));
       this.allTutanaklar.set(tutanakRows);
-      this.saveMessage.set('Drive\'daki "hizmet işleri kabul tutanakları" tablosu yüklendi.');
+      this.saveMessage.set('Veritabanındaki "hizmet işleri kabul tutanakları" sayfası yüklendi.');
     } catch (error) {
-      this.logger.error('Drive\'dan tutanak yükleme başarısız', error);
-      this.saveError.set(toDriveErrorMessage(error));
+      this.logger.error('Veritabanından tutanak yükleme başarısız', error);
+      this.saveError.set(toSyncErrorMessage(error));
     } finally {
       this.loading.set(false);
     }
   }
 
-  private async mirrorToDrive(): Promise<void> {
+  private async mirrorToDb(): Promise<void> {
+    if (!this.db.kimlikHazir()) {
+      return;
+    }
     try {
-      await this.tutanakService.mirrorToDrive(this.allTutanaklar());
+      await this.tutanakService.mirrorToDb(this.allTutanaklar());
       this.saveError.set('');
     } catch (error) {
-      this.logger.error('Drive "hizmet işleri kabul tutanakları" tablosuna yazma başarısız', error);
-      this.saveError.set(toDriveErrorMessage(error));
+      this.logger.error('Veritabanı "hizmet işleri kabul tutanakları" sayfasına yazma başarısız', error);
+      this.saveError.set(toSyncErrorMessage(error));
     }
   }
 

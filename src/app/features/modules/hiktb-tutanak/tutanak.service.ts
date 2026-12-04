@@ -1,20 +1,20 @@
 import { Injectable, inject, signal } from '@angular/core';
+import { AppsScriptDbService, toSyncErrorMessage } from '../../../core/apps-script-db.service';
 import { ErrorLogger } from '../../../core/error-logger';
-import { GoogleDriveService, toDriveErrorMessage } from '../../../core/google-drive.service';
+import { TUTANAK_SHEET_NAME } from '../../../core/sheet-names';
 import {
   TutanakRecord,
   TUTANAK_SHEET_HEADERS,
-  TUTANAK_SHEET_NAME,
   loadTutanak,
   sortTutanak,
   toTutanakSheetRow,
 } from './tutanak-record';
 
 // Kabul tutanakları tek bir yerde tutulur: tutanak modülü aynı sinyali okur,
-// yazma işlemleri "hizmet işleri kabul tutanakları" tablosuna tam yeniden yazma ile aynalanır.
+// yazma işlemleri "hizmet işleri kabul tutanakları" sayfasına tam yeniden yazma ile aynalanır.
 @Injectable({ providedIn: 'root' })
 export class TutanakService {
-  private readonly drive = inject(GoogleDriveService);
+  readonly db = inject(AppsScriptDbService);
   private readonly logger = inject(ErrorLogger);
   private readonly tutanaklarSignal = signal<TutanakRecord[]>([]);
 
@@ -28,20 +28,24 @@ export class TutanakService {
     return this.tutanaklarSignal();
   }
 
-  // Drive'daki "hizmet işleri kabul tutanakları" tablosunu okur; hata mesajını çağırana döner.
-  async loadFromDrive(): Promise<TutanakRecord[]> {
-    const rows = await this.drive.loadSheetRows(TUTANAK_SHEET_NAME, [...TUTANAK_SHEET_HEADERS]);
+  // Veritabanındaki "hizmet işleri kabul tutanakları" sayfasını okur.
+  async loadFromDb(): Promise<TutanakRecord[]> {
+    const rows = await this.db.loadSheetRows(TUTANAK_SHEET_NAME, [...TUTANAK_SHEET_HEADERS]);
     const records = sortTutanak(loadTutanak(rows));
     this.tutanaklarSignal.set(records);
     return records;
   }
 
-  async mirrorToDrive(records: TutanakRecord[]): Promise<void> {
+  async mirrorToDb(records: TutanakRecord[]): Promise<void> {
+    if (!this.db.kimlikHazir()) {
+      return;
+    }
+
     try {
-      await this.drive.writeSheet(TUTANAK_SHEET_NAME, [...TUTANAK_SHEET_HEADERS], records.map(toTutanakSheetRow));
+      await this.db.writeSheet(TUTANAK_SHEET_NAME, [...TUTANAK_SHEET_HEADERS], records.map(toTutanakSheetRow));
     } catch (error) {
-      this.logger.error('Drive "hizmet işleri kabul tutanakları" tablosuna yazma başarısız', error);
-      throw new Error(toDriveErrorMessage(error));
+      this.logger.error('Veritabanı "hizmet işleri kabul tutanakları" sayfasına yazma başarısız', error);
+      throw new Error(toSyncErrorMessage(error));
     }
   }
 }

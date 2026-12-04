@@ -4,8 +4,8 @@ import { Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/auth.service';
 import { ErrorLogger } from '../../../core/error-logger';
-import { GoogleDriveService, toDriveErrorMessage } from '../../../core/google-drive.service';
-import { HIKTB_SHEET_NAME } from '../../../core/google-drive.service';
+import { AppsScriptDbService, toSyncErrorMessage } from '../../../core/apps-script-db.service';
+import { HIKTB_SHEET_NAME, TUTANAK_SHEET_NAME } from '../../../core/sheet-names';
 import { SeoService } from '../../../core/seo.service';
 import { DocumentsService } from '../documents/documents.service';
 import { DocumentRecord } from '../documents/document-record';
@@ -14,7 +14,6 @@ import { formatTarih, formatTutar, parseTutar } from '../../../core/format';
 import { HIKTB_SHEET_HEADERS, HiktbRecord, loadHiktb, sortHiktb } from '../hiktb/hiktb-record';
 import {
   TUTANAK_SHEET_HEADERS,
-  TUTANAK_SHEET_NAME,
   TutanakRecord,
   loadTutanak,
   sortTutanak,
@@ -48,7 +47,7 @@ export class HakedisComponent {
   private readonly seoService = inject(SeoService);
   private readonly logger = inject(ErrorLogger);
   private readonly documentsService = inject(DocumentsService);
-  private readonly drive = inject(GoogleDriveService);
+  readonly db = inject(AppsScriptDbService);
   private readonly hakedisService = inject(HakedisService);
 
   readonly user = this.authService.user;
@@ -158,19 +157,18 @@ export class HakedisComponent {
     this.seoService.setPage({
       title: 'Hakediş Raporu | Tahakkuk',
       description:
-        'Hizmet işleri kabul tutanağına bağlı hakediş raporunu (KİK hakediş düzeni) düzenleyin; kayıt Google Drive\'daki "hakediş raporları" tablosuna işlenir.',
-      keywords: 'hakediş raporu, kdv, stopaj, damga vergisi, sözleşme, google drive',
+        'Hizmet işleri kabul tutanağına bağlı hakediş raporunu (KİK hakediş düzeni) düzenleyin; kayıt veritabanındaki "hakediş raporları" sayfasına işlenir.',
+      keywords: 'hakediş raporu, kdv, stopaj, damga vergisi, sözleşme',
       path: '/modules/hakedis',
     });
 
-    // Rapor listesi ve bağlı tutanak/belge, Drive bağlantısı tamamlandıktan sonra okunur.
+    // Rapor listesi ve bağlı tutanak/belge, veritabanı yapılandırılmışken okunur.
     effect(() => {
-      const linked = this.drive.isLinked() && this.drive.hasSessionToken();
-      if (this.autoLoaded() || this.loading() || !linked) {
+      if (this.autoLoaded() || this.loading() || !this.db.kimlikHazir()) {
         return;
       }
       this.autoLoaded.set(true);
-      void this.loadFromDrive();
+      void this.loadFromDb();
     });
   }
 
@@ -296,7 +294,7 @@ export class HakedisComponent {
       this.modal.set('closed');
       this.saveError.set('');
       this.saveMessage.set('Rapor güncellendi.');
-      void this.mirrorToDrive();
+      void this.mirrorToDb();
       return;
     }
 
@@ -306,7 +304,7 @@ export class HakedisComponent {
     this.modal.set('closed');
     this.saveError.set('');
     this.saveMessage.set('Rapor eklendi.');
-    void this.mirrorToDrive();
+    void this.mirrorToDb();
   }
 
   confirmDelete(): void {
@@ -321,53 +319,49 @@ export class HakedisComponent {
         this.shownRaporId.set(null);
       }
       this.saveMessage.set('Rapor silindi.');
-      void this.mirrorToDrive();
+      void this.mirrorToDb();
     }
     this.closeModal();
   }
 
-  async loadFromDrive(): Promise<void> {
+  async loadFromDb(): Promise<void> {
     this.saveMessage.set('');
     this.saveError.set('');
     this.loading.set(true);
 
     try {
-      if (!this.drive.isLinked()) {
-        await this.drive.connect();
-        if (!this.drive.isLinked()) {
-          return;
-        }
-        this.autoLoaded.set(true);
-      }
       // Rapor listesi, bağlı tutanak ve teklif belgesi birlikte yüklenir.
       const [belgeRows, tutanakRows, raporRows] = await Promise.all([
-        this.drive.loadSheetRows(HIKTB_SHEET_NAME, [...HIKTB_SHEET_HEADERS]).then(
+        this.db.loadSheetRows(HIKTB_SHEET_NAME, [...HIKTB_SHEET_HEADERS]).then(
           (rows) => sortHiktb(loadHiktb(rows)),
         ),
-        this.drive.loadSheetRows(TUTANAK_SHEET_NAME, [...TUTANAK_SHEET_HEADERS]).then(
+        this.db.loadSheetRows(TUTANAK_SHEET_NAME, [...TUTANAK_SHEET_HEADERS]).then(
           (rows) => sortTutanak(loadTutanak(rows)),
         ),
-        this.hakedisService.loadFromDrive(),
+        this.hakedisService.loadFromDb(),
       ]);
       this.belgeler.set(belgeRows);
       this.tutanaklar.set(tutanakRows);
       this.allHakedisler.set(raporRows);
-      this.saveMessage.set('Drive\'daki "hakediş raporları" tablosu yüklendi.');
+      this.saveMessage.set('Veritabanındaki "hakediş raporları" sayfası yüklendi.');
     } catch (error) {
-      this.logger.error('Drive\'dan hakediş raporu yükleme başarısız', error);
-      this.saveError.set(toDriveErrorMessage(error));
+      this.logger.error('Veritabanından hakediş raporu yükleme başarısız', error);
+      this.saveError.set(toSyncErrorMessage(error));
     } finally {
       this.loading.set(false);
     }
   }
 
-  private async mirrorToDrive(): Promise<void> {
+  private async mirrorToDb(): Promise<void> {
+    if (!this.db.kimlikHazir()) {
+      return;
+    }
     try {
-      await this.hakedisService.mirrorToDrive(this.allHakedisler());
+      await this.hakedisService.mirrorToDb(this.allHakedisler());
       this.saveError.set('');
     } catch (error) {
-      this.logger.error('Drive "hakediş raporları" tablosuna yazma başarısız', error);
-      this.saveError.set(toDriveErrorMessage(error));
+      this.logger.error('Veritabanı "hakediş raporları" sayfasına yazma başarısız', error);
+      this.saveError.set(toSyncErrorMessage(error));
     }
   }
 

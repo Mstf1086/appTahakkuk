@@ -1,6 +1,6 @@
 // Hizmet İşleri Kabul Teklif Belgesi (KİK056.0/H) veri modeli.
 // Belge yalnızca "türü: hizmet" olan dosya kayıtlarının sözleşmelerine bağlıdır;
-// Drive'daki "hizmet işleri kabul teklif belgeleri" tablosuna yazılır.
+// Veritabanındaki "hizmet işleri kabul teklif belgeleri" sayfasına yazılır.
 
 export interface HiktbRecord {
   id: string;

@@ -1,6 +1,6 @@
 // Hakediş raporu (KİK hakediş düzeni) veri modeli.
 // Rapor bir kabul tutanağına (ve üzerinden teklif belgesi/sözleşmeye) bağlıdır;
-// Drive'daki "hakediş raporları" tablosuna yazılır.
+// Veritabanındaki "hakediş raporları" sayfasına yazılır.
 
 import { formatTarih, formatTutar, parseTutar, TUTAR_PATTERN } from '../../../core/format';
 

@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../../../core/auth.service';
-import { GoogleDriveService } from '../../../core/google-drive.service';
+import { AppsScriptDbService } from '../../../core/apps-script-db.service';
 import { DocumentsService } from '../documents/documents.service';
 import { DocumentRecord } from '../documents/document-record';
 import { ContractRecord } from './contract-record';
@@ -23,21 +23,17 @@ const contractsServiceStub = {
   set: (contracts: ContractRecord[]) => contractsSignal.set(contracts),
   get: () => contractsSignal(),
   find: vi.fn(() => null),
-  loadFromDrive: vi.fn(async () => [] as ContractRecord[]),
-  mirrorToDrive: vi.fn(async () => undefined),
+  loadFromDb: vi.fn(async () => [] as ContractRecord[]),
+  mirrorToDb: vi.fn(async () => undefined),
 };
 
-const driveStub = {
-  status: signal('disconnected'),
-  busy: signal(false),
-  error: signal(''),
-  info: signal(null as unknown),
-  isLinked: signal(false),
-  hasSessionToken: signal(false),
+const dbStub = {
+  configured: true,
+  kullaniciId: signal('u1'),
+  kurumId: signal('k1'),
+  kimlikHazir: signal(true),
   loadSheetRows: vi.fn(async () => [] as string[][]),
   writeSheet: vi.fn(async () => undefined),
-  connect: vi.fn(async () => undefined),
-  disconnect: vi.fn(),
 };
 
 const documentRecord: DocumentRecord = {
@@ -74,18 +70,16 @@ describe('ContractsComponent', () => {
   beforeEach(async () => {
     localStorage.clear();
     contractsSignal.set([]);
-    driveStub.loadSheetRows.mockReset();
-    driveStub.loadSheetRows.mockResolvedValue([]);
-    driveStub.writeSheet.mockClear();
-    driveStub.connect.mockClear();
-    driveStub.isLinked.set(false);
-    driveStub.hasSessionToken.set(false);
+    dbStub.configured = true;
+    dbStub.loadSheetRows.mockReset();
+    dbStub.loadSheetRows.mockResolvedValue([]);
+    dbStub.writeSheet.mockClear();
 
     await TestBed.configureTestingModule({
       imports: [ContractsComponent],
       providers: [
         { provide: AuthService, useValue: authStub },
-        { provide: GoogleDriveService, useValue: driveStub },
+        { provide: AppsScriptDbService, useValue: dbStub },
         {
           provide: ContractsService,
           useValue: contractsServiceStub,
@@ -121,7 +115,7 @@ describe('ContractsComponent', () => {
     expect(panel.textContent).toContain('Alım tarihi');
   });
 
-  it('bağlantı açıksa Drive’daki sözleşmeleri otomatik yükler ve listeler', async () => {
+  it('veritabanı yapılandırılmışken sözleşmeleri otomatik yükler ve listeler', async () => {
     const service = TestBed.inject(DocumentsService);
     await service.add({
       isinAdi: 'Kırtasiye alımı',
@@ -129,9 +123,8 @@ describe('ContractsComponent', () => {
       usulu: 'diger',
       alimTarihi: '2026-01-15',
     });
-    driveStub.isLinked.set(true);
-    driveStub.hasSessionToken.set(true);
-    driveStub.loadSheetRows.mockResolvedValue([
+    dbStub.configured = true;
+    dbStub.loadSheetRows.mockResolvedValue([
       ['SOZ-000001', 'DOS-000001', 'ABC Ltd. Şti.', '1234567890', '1.250,75', '2026-03-15', ''],
     ]);
     const fixture = TestBed.createComponent(ContractsComponent);
@@ -139,7 +132,7 @@ describe('ContractsComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(driveStub.loadSheetRows).toHaveBeenCalledWith('sözleşmeler', expect.any(Array));
+    expect(dbStub.loadSheetRows).toHaveBeenCalledWith('sözleşmeler', expect.any(Array));
     const table = fixture.nativeElement.querySelector('.records') as HTMLTableElement;
     expect(table.textContent).toContain('SOZ-000001');
     expect(table.textContent).toContain('ABC Ltd. Şti.');
@@ -147,7 +140,7 @@ describe('ContractsComponent', () => {
     expect(table.textContent).toContain('1.250,75');
   });
 
-  it('yeni sözleşme ekler ve "sözleşmeler" tablosuna yazar', async () => {
+  it('yeni sözleşme ekler ve "sözleşmeler" sayfasına yazar', async () => {
     const service = TestBed.inject(DocumentsService);
     await service.add({
       isinAdi: 'Kırtasiye alımı',
@@ -155,13 +148,12 @@ describe('ContractsComponent', () => {
       usulu: 'diger',
       alimTarihi: '2026-01-15',
     });
-    driveStub.isLinked.set(true);
-    driveStub.hasSessionToken.set(true);
+    dbStub.configured = true;
     const fixture = TestBed.createComponent(ContractsComponent);
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
-    driveStub.writeSheet.mockClear();
+    dbStub.writeSheet.mockClear();
 
     clickButton(fixture, 'Yeni sözleşme');
     fixture.detectChanges();
@@ -175,8 +167,8 @@ describe('ContractsComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Sözleşme eklendi');
     const table = fixture.nativeElement.querySelector('.records') as HTMLTableElement;
     expect(table.textContent).toContain('SOZ-000001');
-    expect(driveStub.writeSheet).toHaveBeenCalledTimes(1);
-    const [sheetName, header, rows] = driveStub.writeSheet.mock.calls[0] as unknown as [
+    expect(dbStub.writeSheet).toHaveBeenCalledTimes(1);
+    const [sheetName, header, rows] = dbStub.writeSheet.mock.calls[0] as unknown as [
       string,
       string[],
       string[][],
@@ -195,8 +187,7 @@ describe('ContractsComponent', () => {
       usulu: 'diger',
       alimTarihi: '2026-01-15',
     });
-    driveStub.isLinked.set(true);
-    driveStub.hasSessionToken.set(true);
+    dbStub.configured = true;
     const fixture = TestBed.createComponent(ContractsComponent);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -210,7 +201,7 @@ describe('ContractsComponent', () => {
 
     expect(fixture.nativeElement.querySelectorAll('.field-error').length).toBeGreaterThan(0);
     // Sadece sözleşme yazımı yapılmamalı (dosyalar tablosu aynalaması hariç).
-    const contractWrite = driveStub.writeSheet.mock.calls.find(
+    const contractWrite = dbStub.writeSheet.mock.calls.find(
       (call) => (call as unknown as string[])[0] === 'sözleşmeler',
     );
     expect(contractWrite).toBeUndefined();
@@ -224,16 +215,15 @@ describe('ContractsComponent', () => {
       usulu: 'diger',
       alimTarihi: '2026-01-15',
     });
-    driveStub.isLinked.set(true);
-    driveStub.hasSessionToken.set(true);
-    driveStub.loadSheetRows.mockResolvedValue([
+    dbStub.configured = true;
+    dbStub.loadSheetRows.mockResolvedValue([
       ['SOZ-000001', 'DOS-000001', 'ABC Ltd. Şti.', '1234567890', '1.250,75', '2026-03-15', ''],
     ]);
     const fixture = TestBed.createComponent(ContractsComponent);
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
-    driveStub.writeSheet.mockClear();
+    dbStub.writeSheet.mockClear();
 
     clickButton(fixture, 'Sil');
     fixture.detectChanges();
@@ -242,7 +232,7 @@ describe('ContractsComponent', () => {
 
     expect(fixture.nativeElement.textContent).toContain('Sözleşme silindi');
     expect(fixture.nativeElement.textContent).toContain('Bu kayda ait sözleşme yok');
-    expect(driveStub.writeSheet).toHaveBeenCalledTimes(1);
+    expect(dbStub.writeSheet).toHaveBeenCalledTimes(1);
   });
 
   it('kullanıcı misafirse sözleşme işlemleri gösterilmez', () => {

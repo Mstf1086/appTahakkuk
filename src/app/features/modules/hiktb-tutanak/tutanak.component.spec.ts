@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../../../core/auth.service';
-import { GoogleDriveService } from '../../../core/google-drive.service';
+import { AppsScriptDbService } from '../../../core/apps-script-db.service';
 import { DocumentsService } from '../documents/documents.service';
 import { ContractRecord } from '../contracts/contract-record';
 import { TutanakService } from './tutanak.service';
@@ -15,17 +15,13 @@ const authStub = {
   waitForAuthState: async () => null,
 };
 
-const driveStub = {
-  status: signal('connected'),
-  busy: signal(false),
-  error: signal(''),
-  info: signal(null as unknown),
-  isLinked: signal(true),
-  hasSessionToken: signal(true),
+const dbStub = {
+  configured: true,
+  kullaniciId: signal('u1'),
+  kurumId: signal('k1'),
+  kimlikHazir: signal(true),
   loadSheetRows: vi.fn(async (_sheetName: string) => [] as string[][]),
   writeSheet: vi.fn(async () => undefined),
-  connect: vi.fn(async () => undefined),
-  disconnect: vi.fn(),
 };
 
 const routerStub = { navigate: vi.fn(async () => true) };
@@ -40,7 +36,7 @@ const contract: ContractRecord = {
   sozlesmeTarihi: '2026-03-15',
 };
 
-// Drive'daki "hizmet işleri kabul teklif belgeleri" satırı (tutanağın bağlı olduğu belge).
+// Veritabanındaki "hizmet işleri kabul teklif belgeleri" satırı (tutanağın bağlı olduğu belge).
 const belgeRow = [
   'HIKTB-000001',
   'DOS-000001',
@@ -63,7 +59,7 @@ const belgeRow = [
   '',
 ];
 
-// Drive'daki "hizmet işleri kabul tutanakları" satırı.
+// Veritabanındaki "hizmet işleri kabul tutanakları" satırı.
 const tutanakRow = [
   'HİKTUT-000001',
   'HIKTB-000001',
@@ -124,9 +120,9 @@ async function createFixture(): Promise<ReturnType<typeof TestBed.createComponen
   return fixture;
 }
 
-function driveRowsWithTutanak(): void {
-  // Teklif belgeleri ve tutanaklar aynı Drive bağlantısından okunur; tablo adına göre ayrılır.
-  driveStub.loadSheetRows.mockImplementation((sheetName: string) =>
+function dbRowsWithTutanak(): void {
+  // Teklif belgeleri ve tutanaklar aynı veritabanından okunur; tablo adına göre ayrılır.
+  dbStub.loadSheetRows.mockImplementation((sheetName: string) =>
     Promise.resolve(sheetName === TUTANAK_SHEET_NAME ? [tutanakRow] : [belgeRow]),
   );
 }
@@ -134,17 +130,17 @@ function driveRowsWithTutanak(): void {
 describe('TutanakComponent', () => {
   beforeEach(async () => {
     localStorage.clear();
-    driveStub.loadSheetRows.mockReset();
-    driveStub.loadSheetRows.mockResolvedValue([]);
-    driveStub.writeSheet.mockClear();
-    driveStub.connect.mockClear();
+    dbStub.configured = true;
+    dbStub.loadSheetRows.mockReset();
+    dbStub.loadSheetRows.mockResolvedValue([]);
+    dbStub.writeSheet.mockClear();
 
     await TestBed.configureTestingModule({
       imports: [TutanakComponent],
       providers: [
         TutanakService,
         { provide: AuthService, useValue: authStub },
-        { provide: GoogleDriveService, useValue: driveStub },
+        { provide: AppsScriptDbService, useValue: dbStub },
         { provide: Router, useValue: routerStub },
         {
           provide: ActivatedRoute,
@@ -171,7 +167,7 @@ describe('TutanakComponent', () => {
   });
 
   it('bağlı kabul teklif belgesini ve tutanakları listeler', async () => {
-    driveRowsWithTutanak();
+    dbRowsWithTutanak();
     const fixture = await createFixture();
 
     const belgePanel = (
@@ -188,7 +184,7 @@ describe('TutanakComponent', () => {
 
   it('belge bulunamazsa yönlendirme notu gösterir', async () => {
     // Teklif belgeleri tablosu boş döner: bağlı belge çözümlenemez.
-    driveStub.loadSheetRows.mockImplementation((sheetName: string) =>
+    dbStub.loadSheetRows.mockImplementation((sheetName: string) =>
       Promise.resolve(sheetName === TUTANAK_SHEET_NAME ? [] : []),
     );
     const fixture = await createFixture();
@@ -197,12 +193,12 @@ describe('TutanakComponent', () => {
   });
 
   it('yeni tutanak ekler ve tabloya yazar', async () => {
-    driveRowsWithTutanak();
+    dbRowsWithTutanak();
     const fixture = await createFixture();
-    driveStub.loadSheetRows.mockImplementation((sheetName: string) =>
+    dbStub.loadSheetRows.mockImplementation((sheetName: string) =>
       Promise.resolve(sheetName === TUTANAK_SHEET_NAME ? [] : [belgeRow]),
     );
-    driveStub.writeSheet.mockClear();
+    dbStub.writeSheet.mockClear();
 
     clickButton(fixture, 'Yeni tutanak');
     fixture.detectChanges();
@@ -227,8 +223,8 @@ describe('TutanakComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Tutanak eklendi');
     const table = fixture.nativeElement.querySelector('.records') as HTMLTableElement;
     expect(table.textContent).toContain('HİKTUT-000001');
-    expect(driveStub.writeSheet).toHaveBeenCalledTimes(1);
-    const [sheetName, header, rows] = driveStub.writeSheet.mock.calls[0] as unknown as [
+    expect(dbStub.writeSheet).toHaveBeenCalledTimes(1);
+    const [sheetName, header, rows] = dbStub.writeSheet.mock.calls[0] as unknown as [
       string,
       string[],
       string[][],
@@ -239,12 +235,12 @@ describe('TutanakComponent', () => {
   });
 
   it('zorunlu alan boşken hata gösterir ve yazmaz', async () => {
-    driveRowsWithTutanak();
+    dbRowsWithTutanak();
     const fixture = await createFixture();
-    driveStub.loadSheetRows.mockImplementation((sheetName: string) =>
+    dbStub.loadSheetRows.mockImplementation((sheetName: string) =>
       Promise.resolve(sheetName === TUTANAK_SHEET_NAME ? [] : [belgeRow]),
     );
-    driveStub.writeSheet.mockClear();
+    dbStub.writeSheet.mockClear();
 
     clickButton(fixture, 'Yeni tutanak');
     fixture.detectChanges();
@@ -252,11 +248,11 @@ describe('TutanakComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelectorAll('.field-error').length).toBeGreaterThan(0);
-    expect(driveStub.writeSheet).not.toHaveBeenCalled();
+    expect(dbStub.writeSheet).not.toHaveBeenCalled();
   });
 
   it('tutanak göster KİK057.0/H formunda pencerede açar ve yazdırma çalışır', async () => {
-    driveRowsWithTutanak();
+    dbRowsWithTutanak();
     const fixture = await createFixture();
     const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {});
 
@@ -291,9 +287,9 @@ describe('TutanakComponent', () => {
   });
 
   it('düzenle tutanağı günceller ve tabloya yazar', async () => {
-    driveRowsWithTutanak();
+    dbRowsWithTutanak();
     const fixture = await createFixture();
-    driveStub.writeSheet.mockClear();
+    dbStub.writeSheet.mockClear();
 
     clickButton(fixture, 'Tutanak göster');
     fixture.detectChanges();
@@ -308,13 +304,13 @@ describe('TutanakComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Tutanak güncellendi');
-    expect(driveStub.writeSheet).toHaveBeenCalledTimes(1);
+    expect(dbStub.writeSheet).toHaveBeenCalledTimes(1);
   });
 
   it('silme onayı tutanağı tablodan kaldırır', async () => {
-    driveRowsWithTutanak();
+    dbRowsWithTutanak();
     const fixture = await createFixture();
-    driveStub.writeSheet.mockClear();
+    dbStub.writeSheet.mockClear();
 
     clickButton(fixture, 'Tutanak göster');
     fixture.detectChanges();
@@ -327,7 +323,7 @@ describe('TutanakComponent', () => {
 
     expect(fixture.nativeElement.textContent).toContain('Tutanak silindi');
     expect(fixture.nativeElement.textContent).toContain('Bu belgeye ait tutanak yok');
-    expect(driveStub.writeSheet).toHaveBeenCalledTimes(1);
+    expect(dbStub.writeSheet).toHaveBeenCalledTimes(1);
   });
 
   it('misafir kullanıcıya tutanak işlemleri gösterilmez', async () => {

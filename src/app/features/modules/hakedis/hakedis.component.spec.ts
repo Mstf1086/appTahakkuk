@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../../../core/auth.service';
-import { GoogleDriveService } from '../../../core/google-drive.service';
+import { AppsScriptDbService } from '../../../core/apps-script-db.service';
 import { DocumentsService } from '../documents/documents.service';
 import { ContractRecord } from '../contracts/contract-record';
 import { HakedisService } from './hakedis.service';
@@ -15,17 +15,13 @@ const authStub = {
   waitForAuthState: async () => null,
 };
 
-const driveStub = {
-  status: signal('connected'),
-  busy: signal(false),
-  error: signal(''),
-  info: signal(null as unknown),
-  isLinked: signal(true),
-  hasSessionToken: signal(true),
+const dbStub = {
+  configured: true,
+  kullaniciId: signal('u1'),
+  kurumId: signal('k1'),
+  kimlikHazir: signal(true),
   loadSheetRows: vi.fn(async (_sheetName: string) => [] as string[][]),
   writeSheet: vi.fn(async () => undefined),
-  connect: vi.fn(async () => undefined),
-  disconnect: vi.fn(),
 };
 
 const routerStub = { navigate: vi.fn(async () => true) };
@@ -40,7 +36,7 @@ const contract: ContractRecord = {
   sozlesmeTarihi: '2026-03-15',
 };
 
-// Drive'daki "hizmet işleri kabul teklif belgeleri" satırı.
+// Veritabanındaki "hizmet işleri kabul teklif belgeleri" satırı.
 const belgeRow = [
   'HIKTB-000001',
   'DOS-000001',
@@ -63,7 +59,7 @@ const belgeRow = [
   '',
 ];
 
-// Drive'daki "hizmet işleri kabul tutanakları" satırı.
+// Veritabanındaki "hizmet işleri kabul tutanakları" satırı.
 const tutanakRow = [
   'HİKTUT-000001',
   'HIKTB-000001',
@@ -96,7 +92,7 @@ const tutanakRow = [
   '',
 ];
 
-// Drive'daki "hakediş raporları" satırı.
+// Veritabanındaki "hakediş raporları" satırı.
 const raporRow = [
   'HKD-000001',
   'HİKTUT-000001',
@@ -149,7 +145,7 @@ async function configureProviders(): Promise<void> {
     providers: [
       HakedisService,
       { provide: AuthService, useValue: authStub },
-      { provide: GoogleDriveService, useValue: driveStub },
+      { provide: AppsScriptDbService, useValue: dbStub },
       { provide: Router, useValue: routerStub },
       {
         provide: ActivatedRoute,
@@ -169,9 +165,9 @@ async function configureProviders(): Promise<void> {
   }).compileComponents();
 }
 
-// Üç tablo da Drive'dan okunur; tablo adına göre satır döner.
-function driveRowsWithRapor(): void {
-  driveStub.loadSheetRows.mockImplementation((sheetName: string) => {
+// Üç tablo da veritabanından okunur; sayfa adına göre satır döner.
+function dbRowsWithRapor(): void {
+  dbStub.loadSheetRows.mockImplementation((sheetName: string) => {
     if (sheetName === HAKEDIS_SHEET_NAME) {
       return Promise.resolve([raporRow]);
     }
@@ -182,8 +178,8 @@ function driveRowsWithRapor(): void {
   });
 }
 
-function driveRowsEmpty(): void {
-  driveStub.loadSheetRows.mockImplementation((sheetName: string) => {
+function dbRowsEmpty(): void {
+  dbStub.loadSheetRows.mockImplementation((sheetName: string) => {
     if (sheetName === HAKEDIS_SHEET_NAME) {
       return Promise.resolve([] as string[][]);
     }
@@ -197,10 +193,9 @@ function driveRowsEmpty(): void {
 describe('HakedisComponent', () => {
   beforeEach(async () => {
     localStorage.clear();
-    driveStub.loadSheetRows.mockReset();
-    driveRowsWithRapor();
-    driveStub.writeSheet.mockClear();
-    driveStub.connect.mockClear();
+    dbStub.loadSheetRows.mockReset();
+    dbRowsWithRapor();
+    dbStub.writeSheet.mockClear();
     await configureProviders();
     await TestBed.inject(DocumentsService).add({
       isinAdi: 'Temizlik hizmeti',
@@ -227,7 +222,7 @@ describe('HakedisComponent', () => {
   });
 
   it('tutanak bulunamazsa yönlendirme notu gösterir', async () => {
-    driveStub.loadSheetRows.mockImplementation((sheetName: string) => {
+    dbStub.loadSheetRows.mockImplementation((sheetName: string) => {
       if (sheetName === HAKEDIS_SHEET_NAME) {
         return Promise.resolve([] as string[][]);
       }
@@ -239,9 +234,9 @@ describe('HakedisComponent', () => {
   });
 
   it('yeni rapor ekler ve "hakediş raporları" tablosuna yazar', async () => {
-    driveRowsEmpty();
+    dbRowsEmpty();
     const fixture = await createFixture();
-    driveStub.writeSheet.mockClear();
+    dbStub.writeSheet.mockClear();
 
     clickButton(fixture, 'Yeni rapor');
     fixture.detectChanges();
@@ -257,8 +252,8 @@ describe('HakedisComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Rapor eklendi');
     const table = fixture.nativeElement.querySelector('.records') as HTMLTableElement;
     expect(table.textContent).toContain('HKD-000001');
-    expect(driveStub.writeSheet).toHaveBeenCalledTimes(1);
-    const [sheetName, header, rows] = driveStub.writeSheet.mock.calls[0] as unknown as [
+    expect(dbStub.writeSheet).toHaveBeenCalledTimes(1);
+    const [sheetName, header, rows] = dbStub.writeSheet.mock.calls[0] as unknown as [
       string,
       string[],
       string[][],
@@ -270,9 +265,9 @@ describe('HakedisComponent', () => {
   });
 
   it('zorunlu alan boşken hata gösterir ve yazmaz', async () => {
-    driveRowsEmpty();
+    dbRowsEmpty();
     const fixture = await createFixture();
-    driveStub.writeSheet.mockClear();
+    dbStub.writeSheet.mockClear();
 
     clickButton(fixture, 'Yeni rapor');
     fixture.detectChanges();
@@ -280,7 +275,7 @@ describe('HakedisComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelectorAll('.field-error').length).toBeGreaterThan(0);
-    expect(driveStub.writeSheet).not.toHaveBeenCalled();
+    expect(dbStub.writeSheet).not.toHaveBeenCalled();
   });
 
   it('rapor göster hakediş raporunu pencerede açar ve yazdırma çalışır', async () => {
@@ -319,7 +314,7 @@ describe('HakedisComponent', () => {
 
   it('düzenle raporu günceller ve tabloya yazar', async () => {
     const fixture = await createFixture();
-    driveStub.writeSheet.mockClear();
+    dbStub.writeSheet.mockClear();
 
     clickButton(fixture, 'Rapor göster');
     fixture.detectChanges();
@@ -334,12 +329,12 @@ describe('HakedisComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Rapor güncellendi');
-    expect(driveStub.writeSheet).toHaveBeenCalledTimes(1);
+    expect(dbStub.writeSheet).toHaveBeenCalledTimes(1);
   });
 
   it('silme onayı raporu tablodan kaldırır', async () => {
     const fixture = await createFixture();
-    driveStub.writeSheet.mockClear();
+    dbStub.writeSheet.mockClear();
 
     clickButton(fixture, 'Rapor göster');
     fixture.detectChanges();
@@ -352,7 +347,7 @@ describe('HakedisComponent', () => {
 
     expect(fixture.nativeElement.textContent).toContain('Rapor silindi');
     expect(fixture.nativeElement.textContent).toContain('Bu tutanağa ait rapor yok');
-    expect(driveStub.writeSheet).toHaveBeenCalledTimes(1);
+    expect(dbStub.writeSheet).toHaveBeenCalledTimes(1);
   });
 
   it('misafir kullanıcıya rapor işlemleri gösterilmez', async () => {

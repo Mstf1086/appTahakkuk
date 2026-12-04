@@ -2,12 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } 
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/auth.service';
+import { AppsScriptDbService, toSyncErrorMessage } from '../../../core/apps-script-db.service';
 import { ErrorLogger } from '../../../core/error-logger';
-import {
-  DOCUMENTS_SHEET_NAME,
-  GoogleDriveService,
-  toDriveErrorMessage,
-} from '../../../core/google-drive.service';
+import { DOCUMENTS_SHEET_NAME } from '../../../core/sheet-names';
 import { SeoService } from '../../../core/seo.service';
 import { formatTarih } from '../../../core/format';
 import { DocumentsService } from './documents.service';
@@ -45,7 +42,7 @@ export class DocumentsComponent {
   private readonly seoService = inject(SeoService);
   private readonly logger = inject(ErrorLogger);
   readonly documents = inject(DocumentsService);
-  readonly drive = inject(GoogleDriveService);
+  readonly db = inject(AppsScriptDbService);
 
   readonly user = this.authService.user;
   readonly records = this.documents.records;
@@ -63,10 +60,10 @@ export class DocumentsComponent {
   readonly formErrors = signal<Record<string, string>>({});
   readonly saveMessage = signal('');
   readonly saveError = signal('');
-  // Drive'dan yükleme sürerken kayıt listesinin yerine "Yükleniyor" göstergesi çıkar.
+  // Veritabanından yükleme sürerken kayıt listesinin yerine "Yükleniyor" göstergesi çıkar.
   readonly loading = signal(false);
-  private driveLoading = false;
-  private driveAutoLoaded = false;
+  private dbLoading = false;
+  private dbAutoLoaded = false;
 
   readonly form = this.formBuilder.nonNullable.group({
     isinAdi: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(200)]],
@@ -92,21 +89,18 @@ export class DocumentsComponent {
     this.seoService.setPage({
       title: 'Dosya Modülü | Tahakkuk',
       description:
-        'İş kayıtlarını oluşturun, düzenleyin ve silin; kayıtları Google Drive içindeki "dosyalar" tablosuna kaydedin.',
-      keywords: 'dosya modülü, iş kaydı, ihale, doğrudan temin, google drive',
+        'İş kayıtlarını oluşturun, düzenleyin ve silin; kayıtlar veritabanındaki "dosyalar" sayfasına otomatik kaydedilir.',
+      keywords: 'dosya modülü, iş kaydı, ihale, doğrudan temin',
       path: '/modules/dosya',
     });
 
-    // Drive bağlantı kaydı (localStorage) sayfa yenilemesinden sonra geri yüklenir;
-    // token bellekte tutulduğu için servis onu sessizce yeniler. Bağlantı görünür
-    // hale geldiğinde (geri yükleme veya yeni bağlantı) Drive'daki kayıtlar modül
-    // açılışında kendiliğinden listeye eklenir.
+    // Modül açılışında veritabanı yapılandırılmışsa kayıtlar kendiliğinden listeye eklenir.
     effect(() => {
-      if (this.driveAutoLoaded || this.driveLoading || !this.drive.isLinked()) {
+      if (this.dbAutoLoaded || this.dbLoading || !this.db.kimlikHazir()) {
         return;
       }
-      this.driveAutoLoaded = true;
-      void this.loadFromDrive();
+      this.dbAutoLoaded = true;
+      void this.loadFromDb();
     });
   }
 
@@ -212,12 +206,41 @@ export class DocumentsComponent {
     this.saveMessage.set(editingId ? 'Kayıt güncellendi.' : 'Kayıt eklendi.');
   }
 
-  async connectDrive(): Promise<void> {
-    // Bağlantı akışı kendi yüklemesini yapacağı için otomatik yükleme tetiklenmez.
-    this.driveAutoLoaded = true;
-    await this.drive.connect();
-    if (this.drive.isLinked()) {
-      await this.loadFromDrive();
+  async loadFromDb(): Promise<void> {
+    this.saveMessage.set('');
+    this.saveError.set('');
+    this.loading.set(true);
+    this.dbLoading = true;
+
+    try {
+      const rows = await this.db.loadSheetRows(DOCUMENTS_SHEET_NAME, [
+        ...DOCUMENT_SHEET_HEADERS,
+      ]);
+      const loaded = rows
+        .map((row) => fromSheetRow(row))
+        .filter((record): record is DocumentRecord => record !== null);
+
+      if (loaded.length === 0) {
+        this.saveMessage.set('Veritabanındaki "dosyalar" sayfasında listelenecek kayıt yok.');
+        this.documents.requestMirror();
+        return;
+      }
+
+      const added = this.documents.mergeLoaded(loaded);
+      const skipped = loaded.length - added;
+      this.saveMessage.set(
+        added === 0
+          ? 'Kayıtlar zaten listede; yinelenen satır eklenmedi.'
+          : `Veritabanından ${added} kayıt eklendi${skipped > 0 ? `, ${skipped} yinelenen satır atlandı` : ''}.`,
+      );
+      // Tablo başlıksız/eski biçimdeyse başlık satırı ve sıra numaraları tabloya yazılsın.
+      this.documents.requestMirror();
+    } catch (error) {
+      this.logger.error('Veritabanından kayıt yükleme başarısız', error);
+      this.saveError.set(toSyncErrorMessage(error));
+    } finally {
+      this.dbLoading = false;
+      this.loading.set(false);
     }
   }
 
@@ -228,53 +251,6 @@ export class DocumentsComponent {
       return;
     }
     void this.router.navigate(['/modules/sozlesme', record.recordNumber]);
-  }
-
-  // Drive'daki "dosyalar" tablosundaki kayıtları okur ve listeye ekler (yinelenenler atlanır).
-  async loadFromDrive(): Promise<void> {
-    this.saveMessage.set('');
-    this.saveError.set('');
-    this.loading.set(true);
-    this.driveLoading = true;
-
-    try {
-      if (!this.drive.isLinked()) {
-        await this.drive.connect();
-        if (!this.drive.isLinked()) {
-          return;
-        }
-        // Bağlantı bu akışta kuruldu; otomatik yükleme ayrıca tetiklenmez.
-        this.driveAutoLoaded = true;
-      }
-      const rows = await this.drive.loadSheetRows(DOCUMENTS_SHEET_NAME, [
-        ...DOCUMENT_SHEET_HEADERS,
-      ]);
-      const loaded = rows
-        .map((row) => fromSheetRow(row))
-        .filter((record): record is DocumentRecord => record !== null);
-
-      if (loaded.length === 0) {
-        this.saveMessage.set('Drive\'daki "dosyalar" tablosunda listelenecek kayıt yok.');
-        this.documents.requestMirror();
-        return;
-      }
-
-      const added = this.documents.mergeLoaded(loaded);
-      const skipped = loaded.length - added;
-      this.saveMessage.set(
-        added === 0
-          ? 'Drive kayıtları zaten listede; yinelenen satır eklenmedi.'
-          : `Drive'dan ${added} kayıt eklendi${skipped > 0 ? `, ${skipped} yinilenen satır atlandı` : ''}.`,
-      );
-      // Tablo başlıksız/eski biçimdeyse başlık satırı ve sıra numaraları tabloya yazılsın.
-      this.documents.requestMirror();
-    } catch (error) {
-      this.logger.error('Drive\'dan kayıt yükleme başarısız', error);
-      this.saveError.set(toDriveErrorMessage(error));
-    } finally {
-      this.driveLoading = false;
-      this.loading.set(false);
-    }
   }
 
   closeModal(): void {

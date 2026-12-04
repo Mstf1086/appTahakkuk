@@ -1,11 +1,8 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { AuthService } from '../../../core/auth.service';
+import { AppsScriptDbService, toSyncErrorMessage } from '../../../core/apps-script-db.service';
 import { ErrorLogger } from '../../../core/error-logger';
-import {
-  DOCUMENTS_SHEET_NAME,
-  GoogleDriveService,
-  toDriveErrorMessage,
-} from '../../../core/google-drive.service';
+import { DOCUMENTS_SHEET_NAME } from '../../../core/sheet-names';
 import {
   DOCUMENT_SHEET_HEADERS,
   DocumentRecord,
@@ -23,7 +20,7 @@ const STORAGE_KEY = 'tahakkuk.documents.v1';
 export class DocumentsService {
   private readonly auth = inject(AuthService);
   private readonly logger = inject(ErrorLogger);
-  readonly drive = inject(GoogleDriveService);
+  readonly db = inject(AppsScriptDbService);
   private readonly recordsSignal = signal<DocumentRecord[]>(this.load());
   private readonly hadUser = signal(false);
   private readonly pendingMirror = signal(false);
@@ -43,16 +40,15 @@ export class DocumentsService {
       this.hadUser.set(user !== null);
     });
 
-    // Kayıtlar değiştiğinde ve Drive bağlıysa "dosyalar" tablosu baştan yazılır:
+    // Kayıtlar değiştiğinde ve veritabanı yapılandırılmışsa "dosyalar" sayfası baştan yazılır:
     // başlık satırı + DOSYA ID'li tüm satırlar. Manuel kaydet/yükle adımı yoktur.
     effect(() => {
       const records = this.recordsSignal();
-      const ready =
-        this.drive.isLinked() && this.drive.hasSessionToken() && this.pendingMirror();
+      const ready = this.db.kimlikHazir() && this.pendingMirror();
       if (!ready) {
         return;
       }
-      untracked(() => this.mirrorToDrive(records));
+      untracked(() => this.mirrorToDb(records));
     });
   }
 
@@ -98,7 +94,7 @@ export class DocumentsService {
     return this.recordsSignal().find((record) => record.id === id);
   }
 
-  // Drive'dan okunan kayıtları listeye ekler (yinelenenler atlanır); eklenen sayıyı döner.
+  // Veritabanından okunan kayıtları listeye ekler (yinelenenler atlanır); eklenen sayıyı döner.
   mergeLoaded(loaded: DocumentRecord[]): number {
     if (loaded.length === 0) {
       return 0;
@@ -131,7 +127,7 @@ export class DocumentsService {
     return changed ? sortRecords(working) : sortRecords(records);
   }
 
-  private async mirrorToDrive(records: DocumentRecord[]): Promise<void> {
+  private async mirrorToDb(records: DocumentRecord[]): Promise<void> {
     if (this.mirroring) {
       // Yazma sürerken yeni değişiklik geldi: bitince tekrar yazılması için beklet.
       this.pendingMirror.set(true);
@@ -149,15 +145,15 @@ export class DocumentsService {
       this.recordsSignal.set(sortRecords(exported));
       this.persist();
 
-      await this.drive.writeSheet(
+      await this.db.writeSheet(
         DOCUMENTS_SHEET_NAME,
         [...DOCUMENT_SHEET_HEADERS],
         exported.map((record) => toSheetRow(record)),
       );
       this.syncError.set('');
     } catch (error) {
-      this.logger.error('Drive "dosyalar" tablosuna yazma başarısız', error);
-      this.syncError.set(toDriveErrorMessage(error));
+      this.logger.error('Veritabanı "dosyalar" sayfasına yazma başarısız', error);
+      this.syncError.set(toSyncErrorMessage(error));
     } finally {
       this.mirroring = false;
     }

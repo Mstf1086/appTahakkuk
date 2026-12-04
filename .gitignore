@@ -49,6 +49,7 @@ Thumbs.db
 
 # API credentials
 .kimi-code/api.json
+/Code.gs
 
 .firebase/
 

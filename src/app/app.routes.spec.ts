@@ -63,6 +63,14 @@ describe('app routes', () => {
     expect(router.url).toContain('/login');
   });
 
+  it('misafirler ayarlar modülüne gidemez', async () => {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/modules/ayarlar/kullanici-yonetimi');
+
+    const router = TestBed.inject(Router);
+    expect(router.url).toContain('/login');
+  });
+
   it('anasayfa ana ve yardımcı modülleri ayrı kartlarda listeler', async () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/anasayfa');

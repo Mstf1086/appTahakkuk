@@ -3,13 +3,13 @@
     <div>
       <h1>Dosya Modülü</h1>
       <p class="subtitle">
-        İş kayıtlarını oluşturun, düzenleyin ve silin; kayıtları Google Drive içindeki "dosyalar"
-        tablosuna kaydedin.
+        İş kayıtlarını oluşturun, düzenleyin ve silin; kayıtlar veritabanındaki "dosyalar" sayfasına
+        otomatik kaydedilir.
       </p>
     </div>
     @if (!user()) {
       <p class="guest-note">
-        Kayıtları bu cihazda oluşturabilirsiniz. Drive'a kaydetmek için
+        Kayıtları bu cihazda oluşturabilirsiniz. Veritabanına kaydetmek için
         <a routerLink="/login" [queryParams]="{ returnUrl: '/modules/dosya' }">giriş yapın</a>.
       </p>
     }
@@ -33,24 +33,19 @@
     >
       Sil
     </button>
-    @if (user() && (!drive.isLinked() || !drive.hasSessionToken())) {
-      <button type="button" class="action" (click)="connectDrive()" [disabled]="drive.busy()">
-        Google Drive'a bağlan
-      </button>
+    @if (user() && !db.configured) {
+      <p class="table-note">
+        Veritabanı yapılandırılmadığı için kayıtlar yalnızca bu cihazda tutulur.
+      </p>
     }
   </div>
   <p class="table-note">
-    Kayıtlar Google Drive'daki "dosyalar" tablosuna otomatik yazılır; ekleme, düzenleme ve
-    silme işlemleri anında yansır.
+    Kayıtlar veritabanındaki "dosyalar" sayfasına otomatik yazılır; ekleme, düzenleme ve silme
+    işlemleri anında yansır.
   </p>
 
-  <p class="table-note">
-    Kayıtlar Google Drive'daki "dosyalar" tablosuna otomatik yazılır; ekleme, düzenleme ve
-    silme işlemleri anında yansır.
-  </p>
-
-  @if (drive.error(); as driveError) {
-    <p class="form-error">{{ driveError }}</p>
+  @if (saveError(); as saveErrorText) {
+    <p class="form-error">{{ saveErrorText }}</p>
   } @else if (saveError(); as saveErrorText) {
     <p class="form-error">{{ saveErrorText }}</p>
   } @else if (syncError(); as syncErrorText) {
@@ -93,8 +88,8 @@
                 <span class="badge" [class.badge--done]="record.exportedAt">
                   {{ record.exportedAt ? 'Kaydedildi' : 'Bekliyor' }}
                 </span>
-                @if (record.source === 'drive') {
-                  <span class="badge badge--drive">Drive</span>
+                @if (record.source === 'bulut') {
+                  <span class="badge badge--cloud">Bulut</span>
                 }
               </td>
               <td>

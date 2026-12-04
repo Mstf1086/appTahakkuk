@@ -32,7 +32,7 @@ export class LoginComponent {
     this.seoService.setPage({
       title: 'Giriş | Tahakkuk',
       description:
-        'Tahakkuk panosuna giriş yapın veya ücretsiz hesap oluşturun; hesabınızla modüllere ve Google Drive bağlantılarınıza ulaşın.',
+        'Tahakkuk panosuna giriş yapın veya ücretsiz hesap oluşturun; hesabınızla modüllere ve kayıt verilerinize ulaşın.',
       keywords: 'tahakkuk giriş, tahakkuk paneli, hesap oluştur',
       path: '/login',
     });

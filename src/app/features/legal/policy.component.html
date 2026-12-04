@@ -8,8 +8,7 @@
     <h2>1. Veri sorumlusu</h2>
     <p>
       Bu politika, <strong>Tahakkuk</strong> web uygulaması üzerinden toplanan kişisel verilere
-      ilişkindir. Uygulama; kullanıcı doğrulama için Firebase Authentication, dosya erişimi için
-      Google Drive API kullanır.
+      ilişkindir. Uygulama; kullanıcı doğrulama için Firebase Authentication, kayıt verilerinin saklanması için Google Sheets tabanlı bir veritabanı katmanı (Google Apps Script web app) kullanır.
     </p>
 
     <h2>2. Toplanan veriler</h2>
@@ -19,47 +18,33 @@
         saklanır) ve girdiğiniz görünen ad (profil sayfasından güncelleyebilirsiniz).
       </li>
       <li>
-        <strong>Google Drive bağlantı bilgisi:</strong> bağlanan Google hesabının e-posta adresi,
-        oluşturulan <code>tahakkuk.web.app</code> klasörünün kimliği, bağlantısı ve bağlantı
-        tarihi. Bu bilgiler yalnızca tarayıcınızın <code>localStorage</code> alanında, oturumunuz
-        açık olduğu sürece tutulur (sayfa yenilendiğinde ve yeni sekmede bağlantı korunur);
-        sunucularımıza gönderilmez veya saklanmaz. Hesaptan çıkış yaptığınızda veya 30 dakika
-        işlem yapılmadığında oturum otomatik kapatıldığında silinir.
+        <strong>Modül kayıtları:</strong> dosya, sözleşme, kabul teklif belgesi, tutanak ve hakediş
+        modüllerinde oluşturduğunuz iş kayıtları; uygulamanın kullandığı Google Sheets tabanlı
+        veritabanında saklanır. Bu kayıtlar yalnızca ilgili modüllerin çalışması için kullanılır,
+        üçüncü taraflarla paylaşılmaz.
       </li>
     </ul>
-    <p>
-      Google Drive entegrasyonu yalnızca <code>drive.file</code> kapsamını kullanır: uygulama
-      Drive'daki mevcut dosyalarınızı görüntülemez veya okumaz; yalnızca kendi oluşturduğu
-      <code>tahakkuk.web.app</code> klasörüne erişir. Erişim token'ları saklanmaz; her
-      bağlantıda yeniden onay verilir.
-    </p>
+    
 
     <h2>3. Çerezler ve tarayıcı depolaması</h2>
     <p>
-      Uygulama oturum yönetimi ve Drive bağlantı bilgisini tarayıcı depolamasında
-      (<code>localStorage</code>) tutar. Dosya modülünde oluşturduğunuz iş kayıtları da
-      cihazınızda saklanır; hesaptan çıkış yaptığınızda silinir ve "Drive'a Kaydet" ile Google
-      Drive'daki <code>dosyalar</code> tablosuna aktarılır. Erişim token'ları saklanmaz.
-      Analitik veya reklam çerezi kullanılmaz.
+      Uygulama oturum yönetimini tarayıcı depolamasında (<code>localStorage</code>) tutar; kayıt verileri Google Sheets tabanlı veritabanında saklanır. Analitik veya reklam çerezi kullanılmaz.
     </p>
 
     <h2>4. Üçüncü taraflar</h2>
     <p>
-      Kimlik doğrulama, depolama ve Drive entegrasyonu Google altyapısı (Firebase, Google
-      Identity Services, Google Drive API) üzerinden sağlanır. Bu hizmetlerin veri işleme
+      Kimlik doğrulama ve veri depolama Google altyapısı (Firebase, Google Sheets) üzerinden sağlanır. Bu hizmetlerin veri işleme
       faaliyetleri Google'ın kendi gizlilik politikalarına tabidir.
     </p>
 
     <h2>5. İşleme amacı ve hukuki sebep</h2>
     <p>
-      Verileriniz; uygulamada kimlik doğrulama, hesap yönetimi ve talep ettiğiniz Drive klasörü
-      bağlantısının kurulması amacıyla, bir sözleşmenin ifası ve meşru menfaat kapsamında işlenir.
+      Verileriniz; uygulamada kimlik doğrulama, hesap yönetimi ve modül kayıtlarınızın saklanması amacıyla, bir sözleşmenin ifası ve meşru menfaat kapsamında işlenir.
     </p>
 
     <h2>6. Saklama süresi</h2>
     <p>
-      Hesap verileriniz hesabınızı silene kadar saklanır. Drive bağlantı bilgisi, hesaptan çıkış
-      yaptığınızda veya tarayıcı sekmesi kapatıldığında silinir.
+      Hesap verileriniz hesabınızı silene kadar, oturum verileri çıkışta silinene kadar saklanır.
     </p>
 
     <h2>7. Haklarınız</h2>

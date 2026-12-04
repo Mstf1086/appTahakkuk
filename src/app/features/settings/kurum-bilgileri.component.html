@@ -1,0 +1,87 @@
+<section class="page">
+  <header class="page-header">
+    <h2>Kurum Bilgileri</h2>
+    <p class="subtitle">
+      Kurumunuzun iletişim bilgileri; kurum bazlı olarak tutulur ve kurum üyeleriyle paylaşılır.
+    </p>
+  </header>
+
+  @if (!kurumId()) {
+    <p class="empty-state">
+      Size bir kurum atanmamış. Kurum ataması site yöneticisi (admin) tarafından yapılır.
+    </p>
+  } @else if (loading()) {
+    <p class="loading-state"><span class="spinner" aria-hidden="true"></span> Yükleniyor…</p>
+  } @else {
+    <section class="form-panel">
+      <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+        <div class="field">
+          <label for="name">{{ fieldLabel('name') }} *</label>
+          <input id="name" type="text" formControlName="name" autocomplete="organization" [readonly]="!duzenlenebilir" />
+          @if (formErrors().name; as hata) {
+            <p class="field-error">{{ hata }}</p>
+          }
+        </div>
+
+        <div class="field">
+          <label for="taxNo">{{ fieldLabel('taxNo') }}</label>
+          <input id="taxNo" type="text" formControlName="taxNo" inputmode="numeric" [readonly]="!duzenlenebilir" />
+          @if (formErrors().taxNo; as hata) {
+            <p class="field-error">{{ hata }}</p>
+          }
+        </div>
+
+        <div class="field">
+          <label for="email">{{ fieldLabel('email') }}</label>
+          <input id="email" type="email" formControlName="email" autocomplete="email" [readonly]="!duzenlenebilir" />
+          @if (formErrors().email; as hata) {
+            <p class="field-error">{{ hata }}</p>
+          }
+        </div>
+
+        <div class="field">
+          <label for="address">Adres</label>
+          <input id="address" type="text" formControlName="address" [readonly]="!duzenlenebilir" />
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="city">İl</label>
+            <input id="city" type="text" formControlName="city" [readonly]="!duzenlenebilir" />
+          </div>
+          <div class="field">
+            <label for="district">İlçe</label>
+            <input id="district" type="text" formControlName="district" [readonly]="!duzenlenebilir" />
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="phone">Telefon</label>
+            <input id="phone" type="tel" formControlName="phone" autocomplete="tel" [readonly]="!duzenlenebilir" />
+          </div>
+          <div class="field">
+            <label for="authorizedPerson">Yetkili kişi</label>
+            <input id="authorizedPerson" type="text" formControlName="authorizedPerson" [readonly]="!duzenlenebilir" />
+          </div>
+        </div>
+
+        @if (duzenlenebilir) {
+          <div class="menu-bar">
+            <button type="submit" class="action action--primary" [disabled]="saving()">Kaydet</button>
+          </div>
+        } @else {
+          <p class="subtitle">Kurum bilgilerini yalnızca kurum yöneticisi düzenleyebilir.</p>
+        }
+      </form>
+    </section>
+
+    @if (saveError(); as hata) {
+      <p class="form-error">{{ hata }}</p>
+    } @else if (saveMessage(); as mesaj) {
+      <p class="form-success">{{ mesaj }}</p>
+    } @else {
+      <p class="form-status form-status--idle">Bilgi mesajı burada görünür.</p>
+    }
+  }
+</section>

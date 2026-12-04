@@ -3,7 +3,7 @@
     <div>
       <h1>Hakediş Raporu</h1>
       <p class="subtitle">
-        Kabul tutanağına bağlı hakediş raporu; kayıtlar Google Drive'daki "hakediş raporları"
+        Kabul tutanağına bağlı hakediş raporu; kayıtlar veritabanındaki "hakediş raporları"
         tablosuna otomatik yazılır.
       </p>
     </div>
@@ -18,7 +18,7 @@
   @if (record(); as record) {
     <section class="record-panel">
       <div class="record-panel-head">
-        <span class="badge badge--drive">Dosya: {{ record.recordNumber }}</span>
+        <span class="badge badge--cloud">Dosya: {{ record.recordNumber }}</span>
         <h2>{{ record.isinAdi }}</h2>
       </div>
     </section>
@@ -64,9 +64,7 @@
     </p>
   }
 
-  @if (drive.error(); as driveError) {
-    <p class="form-error">{{ driveError }}</p>
-  } @else if (saveError(); as saveErrorText) {
+  @if (saveError(); as saveErrorText) {
     <p class="form-error">{{ saveErrorText }}</p>
   } @else if (saveMessage(); as saveMessageText) {
     <p class="form-success">{{ saveMessageText }}</p>
@@ -100,9 +98,9 @@
       >
         Sil
       </button>
-      @if (!drive.isLinked() || !drive.hasSessionToken()) {
-        <button type="button" class="action" (click)="loadFromDrive()" [disabled]="loading()">
-          Google Drive'a bağlan
+      @if (db.kimlikHazir()) {
+        <button type="button" class="action" (click)="loadFromDb()" [disabled]="loading()">
+          Veritabanından yükle
         </button>
       }
     </div>
