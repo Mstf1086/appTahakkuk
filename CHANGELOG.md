@@ -7,6 +7,15 @@ sürümler [Semantic Versioning](https://semver.org/lang/tr/) kurallarına uyar.
 son bileşeni bir artırılır (`0.0.1` → `0.0.2`); `0.0` (major.minor) kısmı yalnızca proje sahibi
 istediğinde değiştirilir.
 
+## [0.0.45] - 2026-12-04
+
+### Değiştirilen
+
+- **Firestore'da tek kullanıcı koleksiyonu**: uygulama artık yalnızca `users/{uid}`
+  koleksiyonunu kullanır; eski `kullanıcılar`, `sistem` ve `kurum` koleksiyonlarına referans
+  kalmadı (bunlar koddan hiçbir yerde okunmuyor/yazılmıyor). README'deki eski koleksiyon
+  anlatımları `users` / `organizations` şemasına göre güncellendi.
+
 ## [0.0.44] - 2026-12-04
 
 ### Değiştirilen

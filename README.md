@@ -43,7 +43,7 @@ Hesaplama** modülü ise misafirler tarafından da giriş yapılmadan kullanıla
 ## Özellikler
 
 - **Firebase Authentication**: e-posta/şifre ile giriş, **Google ile giriş**, hesap oluşturma ve çıkış.
-  Her girişte (Google veya e-posta) kullanıcı Firestore `kullanıcılar` koleksiyonuna kaydedilir.
+  Her girişte (Google veya e-posta) kullanıcı Firestore `users` koleksiyonuna kaydedilir.
 - **Korumalı alan**: `/profile` ve `/modules/ayarlar` rotaları `authGuard` ile korunur ve
   menülerde yalnızca giriş yapmış kullanıcılara gösterilir; oturum yoksa
   `/login?returnUrl=...` adresine yönlendirilir. Ayarlar modülü **Kullanıcı Yönetimi**
@@ -148,10 +148,10 @@ komutlarından önce otomatik çalışır (`pre*` scriptleri).
    geliştirme için varsayılan olarak izinlidir).
 4. **Firestore Database** → **Create database** (yoksa) → kuralları şu dosyadaki ile değiştirin ve
    **Publish** yapın: `firestore.rules`. Kural yalnızca giriş yapmış kullanıcının kendi
-   `kullanıcılar` koleksiyonunda kullanıcı kendi belgesini okur/yazar (rol ve kurum
-   alanları hariç), site admin tüm kullanıcıları düzenler, kurum admin kendi kurumuna kullanıcı
-   atar; `kurumlar` yazma hakkı site adminde/kendi kurumunun adminindedir:
-Bu kural yayınlanmazsa profil kayıtları Firestore’a
+   `users` koleksiyonunda kullanıcı kendi belgesini okur (rol ve kurum
+   alanları değiştirilemez), site admin tüm kullanıcıları düzenler, kurum admin kendi kurumuna kullanıcı
+   atar; `organizations` yazma hakkı site adminde/kendi kurumunun adminindedir.
+Bu kural yayınlanmazsa profil kayıtları Firestore'a
    yazılamaz; uygulama yine çalışır, hata konsola `[Tahakkuk] [UYARI]` olarak yazılır.
 5. **Project settings → Your apps → Web** uygulamasından yapılandırma değerlerini `.env`
    dosyasına kopyalayın.
@@ -174,8 +174,8 @@ Firestore hatası girişi engellemez, yalnızca konsola kaydedilir.
 - **Görünürlük** (Ayarlar → Kullanıcı Yönetimi): site yöneticisi tüm kullanıcı ve kurumları
   görür; kurum yöneticisi ve normal kullanıcı yalnızca **kendi kurumunun** kullanıcılarını
   görür (kurumsuz kullanıcılar listelenmez).
-- **Roller**: `siteAdmin` (her şey), `kurumAdmin` (kendi kurumu: kullanıcı ekleme, kurum
-  yöneticisi atama, kurum bilgilerini düzenleme), `kullanici` (salt okunur).
+- **Roller**: `siteAdmin` (her şey), `orgAdmin` (kendi kurumu: kullanıcı ekleme, kurum
+  yöneticisi atama, kurum bilgilerini düzenleme), `user` (salt okunur).
 - **Kurum Bilgileri** formu `organizations/{organizationId}` belgesine yazar; kurumu olmayan kullanıcıya
   "kurum atanmadı" mesajı çıkar, yalnızca kurum/site yöneticisi düzenleyebilir.
 
@@ -496,14 +496,14 @@ modülü listesindeki **"Hakediş Aç"** düğmesiyledir:
 Giriş yapmış kullanıcılara açık ayarlar modülü; üst menü ve mobil menüde **Ayarlar** bağlantısıyla
 açılır (misafirler `/login?returnUrl=...` adresine yönlendirilir). İki alt modülden oluşur:
 
-- **Kullanıcı Yönetimi** (`/modules/ayarlar/kullanici-yonetimi`, varsayılan sekme): Firebase
-  Authentication ile giriş yapan kullanıcıların **salt okunur** listesi. Firestore
-  `kullanıcılar` koleksiyonu okunur; e-posta, ad soyad, giriş yöntemi (E-posta/Google), son giriş
-  tarihini görünür. Düzenleme yapılamaz; profil güncellemeleri
-  profil sayfasından yapılır.
-- **Kurum Bilgileri** (`/modules/ayarlar/kurum-bilgileri`): kurumunuzun bilgileri giriş yapmış
-  kullanıcıya ait Firestore `kurum` belgesinde (`kurum/{uid}`) tutulur. Kurum adı (zorunlu),
-  vergi no (10-11 hane, opsiyonel), e-posta, adres, il, ilçe, telefon ve yetkili kişi alanları
+- **Kullanıcı Yönetimi** (`/modules/ayarlar/kullanici-yonetimi`, varsayılan sekme): site
+  yöneticisi tüm kullanıcı ve kurumları görür; kurum yöneticisi kendi kurumunun kullanıcılarını
+  görür ve kullanıcı ekler; normal kullanıcı kendi kurumunu salt okunur görür. Firestore
+  `users` koleksiyonu okunur; e-posta, ad soyad, giriş yöntemi (E-posta/Google), son giriş
+  tarihi görünür.
+- **Kurum Bilgileri** (`/modules/ayarlar/kurum-bilgileri`): kurumunuzun bilgileri Firestore
+  `organizations/{organizationId}` belgesinde tutulur. Kurum adı (zorunlu),
+  vergi no (10-11 hane), e-posta, adres, il, ilçe, telefon ve yetkili kişi alanları
   düzenlenir; **Kaydet** ile Firestore'a yazılır, modül açılışında mevcut bilgiler otomatik
   yüklenir.
 
