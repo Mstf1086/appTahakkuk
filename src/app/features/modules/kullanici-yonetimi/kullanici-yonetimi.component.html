@@ -14,28 +14,33 @@
 
   @if (errorMessage(); as hata) {
     <p class="form-error">{{ hata }}</p>
-  } @else if (actionError(); as hata) {
+  }
+  @if (actionError(); as hata) {
     <p class="form-error">{{ hata }}</p>
-  } @else if (actionMessage(); as mesaj) {
+  }
+  @if (actionMessage(); as mesaj) {
     <p class="form-success">{{ mesaj }}</p>
   }
 
   @if (loading()) {
     <p class="loading-state"><span class="spinner" aria-hidden="true"></span> Yükleniyor…</p>
   } @else {
-    <form class="search-bar" role="search" (submit)="$event.preventDefault()">
-      <input
-        type="search"
-        name="q"
-        [value]="kullaniciArama()"
-        (input)="kullaniciArama.set($any($event.target).value)"
-        placeholder="E-posta, ad soyad, kurum veya rol ara…"
-        aria-label="Kullanıcılarda ara"
-      />
- @if (kullaniciArama()) {
-        <button type="button" class="action" (click)="kullaniciArama.set('')">Temizle</button>
-      }
-    </form>
+    <div class="toolbar">
+      <form class="search-bar" role="search" (submit)="$event.preventDefault()">
+        <input
+          type="search"
+          name="q"
+          [value]="kullaniciArama()"
+          (input)="kullaniciArama.set($any($event.target).value)"
+          placeholder="E-posta, ad soyad, kurum veya rol ara…"
+          aria-label="Kullanıcılarda ara"
+        />
+        @if (kullaniciArama()) {
+          <button type="button" class="action" (click)="kullaniciArama.set('')">Temizle</button>
+        }
+      </form>
+      <button type="button" class="action" (click)="yenile()">Yenile</button>
+    </div>
 
     @if (kurumAdmin() || siteAdmin()) {
       <section class="form-panel">
@@ -143,24 +148,44 @@
         @if (kurumlar().length === 0) {
           <p class="empty-state">Kayıtlı kurum yok.</p>
         } @else {
+          <form class="search-bar search-bar--compact" role="search" (submit)="$event.preventDefault()">
+            <input
+              type="search"
+              name="qk"
+              [value]="kurumArama()"
+              (input)="kurumArama.set($any($event.target).value)"
+              placeholder="Kurum adı, e-posta veya vergi no ara…"
+              aria-label="Kurumlarda ara"
+            />
+            @if (kurumArama()) {
+              <button type="button" class="action" (click)="kurumArama.set('')">Temizle</button>
+            }
+          </form>
           <div class="table-wrap">
             <table class="records">
               <thead>
                 <tr>
                   <th scope="col">Kurum adı</th>
+                  <th scope="col">Yönetici</th>
                   <th scope="col">Kullanıcı sayısı</th>
                 </tr>
               </thead>
               <tbody>
-                @for (kurum of kurumlar(); track kurum.organizationId) {
+                @for (kurum of gorunenKurumlar(); track kurum.organizationId) {
                   <tr>
                     <td>{{ kurum.name }}</td>
+                    <td>{{ kurumYoneticisi(kurum) }}</td>
                     <td>{{ kullanicilar().filter((kullanici) => kullanici.organizationId === kurum.organizationId).length }}</td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="3">Aramaya uyan kurum yok.</td>
                   </tr>
                 }
               </tbody>
             </table>
           </div>
+          <p class="table-note">{{ gorunenKurumlar().length }} / {{ kurumlar().length }} kurum listeleniyor.</p>
         }
         <div class="field-row">
           <div class="field">

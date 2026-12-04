@@ -524,6 +524,11 @@ yöneticilere görünür. Site yöneticisi tüm kullanıcı ve kurumları görü
 kendi kurumunun kullanıcılarını görür ve kullanıcı ekler; Firestore `users` koleksiyonu
 okunur; e-posta, ad soyad, giriş yöntemi (E-posta/Google), son giriş tarihi görünür.
 
+Liste üzerinde kullanıcı arama alanı, **Yenile** düğmesi ve liste sayacı vardır. Kullanıcı
+ekleme formunda e-posta biçimi ve en az 6 haneli şifre doğrulanır; işlem sonuçları (başarı ve
+hata) aynı anda gösterilir. Site yöneticisi kurum tablosunda kurum adı/e-posta/vergi no ile
+arama yapabilir; tabloda her kurumun yöneticisi ve kullanıcı sayısı görünür.
+
 ### Biçimler
 
 - **Tutarlar**: `555.555,00` (binlik ayraç nokta, ondalık virgül, iki ondalık basamak);

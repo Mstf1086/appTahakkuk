@@ -89,3 +89,16 @@
   color: #6b7280;
   font-size: 0.8125rem;
 }
+
+.toolbar {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.search-bar--compact input[type='search'] {
+  max-width: 20rem;
+  flex: 1 1 14rem;
+}

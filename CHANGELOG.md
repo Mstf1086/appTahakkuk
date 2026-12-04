@@ -7,6 +7,16 @@ sürümler [Semantic Versioning](https://semver.org/lang/tr/) kurallarına uyar.
 son bileşeni bir artırılır (`0.0.1` → `0.0.2`); `0.0` (major.minor) kısmı yalnızca proje sahibi
 istediğinde değiştirilir.
 
+## [0.0.52] - 2026-12-04
+
+### Değiştirilen
+
+- **Kullanıcı Yönetimi görünüm ve işlev güncellemesi**: başarı ve hata mesajları artık aynı
+  anda gösterilir (bir işlem hatası başarı mesajını silmez); kullanıcı ekleme formunda e-posta
+  biçimi ve en az 6 haneli şifre doğrulaması eklendi; araç çubuğuna **Yenile** düğmesi eklendi;
+  site yöneticisinin kurum tablosuna arama alanı (kurum adı, e-posta, vergi no), **Yönetici**
+  sütunu ve liste sayacı eklendi.
+
 ## [0.0.51] - 2026-12-04
 
 ### Eklenen

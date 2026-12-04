@@ -66,6 +66,18 @@ export class KullaniciYonetimiComponent {
     return this.kurumlar().filter((kurum) => kurum.organizationId === this.kurumId());
   });
 
+  // Site adminin kurum tablosunda arama yapabilmesi için.
+  readonly kurumArama = signal('');
+  readonly gorunenKurumlar = computed(() => {
+    const term = this.kurumArama().trim().toLocaleLowerCase('tr');
+    if (!term) {
+      return this.kurumlar();
+    }
+    return this.kurumlar().filter((kurum) =>
+      [kurum.name, kurum.email, kurum.taxNo].some((metin) => (metin ?? '').toLocaleLowerCase('tr').includes(term)),
+    );
+  });
+
   // Kurum admini kullanıcılara site admini rolü veremez.
   readonly rolSecenekleri = computed<UserRole[]>(() =>
     this.siteAdmin() ? ['user', 'orgAdmin', 'siteAdmin'] : ['user', 'orgAdmin'],
@@ -146,6 +158,14 @@ export class KullaniciYonetimiComponent {
       this.actionError.set('E-posta ve şifre zorunludur.');
       return;
     }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(eposta)) {
+      this.actionError.set('Geçerli bir e-posta adresi girin.');
+      return;
+    }
+    if (sifre.length < 6) {
+      this.actionError.set('Şifre en az 6 karakter olmalıdır.');
+      return;
+    }
     const hedefKurumId = this.siteAdmin()
       ? (this.yeniKullaniciKurumId() || (this.kurumlar()[0]?.organizationId ?? ''))
       : this.kurumId();
@@ -180,6 +200,18 @@ export class KullaniciYonetimiComponent {
 
   kurumAdi(kurumId: string): string {
     return this.kurumlar().find((kurum) => kurum.organizationId === kurumId)?.name ?? (kurumId || '-');
+  }
+
+  // Kurum tablosunda yönetici kolonu için: adminUid ile eşleşen kullanıcının e-postası.
+  kurumYoneticisi(kurum: KurumBilgileri): string {
+    if (!kurum.adminUid) {
+      return '-';
+    }
+    return this.kullanicilar().find((kullanici) => kullanici.uid === kurum.adminUid)?.email ?? '-';
+  }
+
+  async yenile(): Promise<void> {
+    await this.load();
   }
 
   rolEtiketi(rol: string): string {
