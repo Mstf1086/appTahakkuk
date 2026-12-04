@@ -7,6 +7,15 @@ sürümler [Semantic Versioning](https://semver.org/lang/tr/) kurallarına uyar.
 son bileşeni bir artırılır (`0.0.1` → `0.0.2`); `0.0` (major.minor) kısmı yalnızca proje sahibi
 istediğinde değiştirilir.
 
+## [0.0.49] - 2026-12-04
+
+### Eklenen
+
+- **`appsscript.json` manifest referansı**: Apps Script projesinin OAuth yetki kapsamları
+  (`script.external_request`, `spreadsheets`, `script.scriptapp`) depoda belgelendi;
+  Firebase token doğrulaması için gereken harici istek izninin editörde onaylanması
+  gerektiği kullanıcıya bildirildi.
+
 ## [0.0.48] - 2026-12-04
 
 ### Eklenen
