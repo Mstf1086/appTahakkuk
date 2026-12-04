@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/auth.guard';
+import { adminGuard } from './core/admin.guard';
 import { hiktbContractGuard } from './features/modules/contracts/contract-guard.service';
 
 export const routes: Routes = [
@@ -110,15 +111,7 @@ export const routes: Routes = [
         loadComponent: () => import('./features/settings/settings.component').then((m) => m.SettingsComponent),
         title: 'Ayarlar | Tahakkuk',
         children: [
-          { path: '', pathMatch: 'full', redirectTo: 'kullanici-yonetimi' },
-          {
-            path: 'kullanici-yonetimi',
-            loadComponent: () =>
-              import('./features/settings/kullanici-yonetimi.component').then(
-                (m) => m.KullaniciYonetimiComponent,
-              ),
-            title: 'Kullanıcı Yönetimi | Tahakkuk',
-          },
+          { path: '', pathMatch: 'full', redirectTo: 'kurum-bilgileri' },
           {
             path: 'kurum-bilgileri',
             loadComponent: () =>
@@ -128,6 +121,15 @@ export const routes: Routes = [
             title: 'Kurum Bilgileri | Tahakkuk',
           },
         ],
+      },
+      {
+        path: 'modules/kullanici-yonetimi',
+        canActivate: [authGuard, adminGuard],
+        loadComponent: () =>
+          import('./features/modules/kullanici-yonetimi/kullanici-yonetimi.component').then(
+            (m) => m.KullaniciYonetimiComponent,
+          ),
+        title: 'Kullanıcı Yönetimi | Tahakkuk',
       },
       {
         path: 'policy',

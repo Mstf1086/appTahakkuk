@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { ErrorLogger } from '../../core/error-logger';
-import { AuthService } from '../../core/auth.service';
-import { KimlikService } from '../../core/kimlik.service';
-import { AppUser, UserProfileService, UserRole } from '../../core/user-profile.service';
-import { SeoService } from '../../core/seo.service';
-import { KurumBilgileri } from './kurum-record';
-import { KurumService } from './kurum.service';
+import { ErrorLogger } from '../../../core/error-logger';
+import { AuthService } from '../../../core/auth.service';
+import { KimlikService } from '../../../core/kimlik.service';
+import { AppUser, UserProfileService, UserRole } from '../../../core/user-profile.service';
+import { SeoService } from '../../../core/seo.service';
+import { KurumBilgileri } from '../../settings/kurum-record';
+import { KurumService } from '../../settings/kurum.service';
 
 @Component({
   selector: 'app-kullanici-yonetimi',
@@ -79,8 +79,8 @@ export class KullaniciYonetimiComponent {
     this.seoService.setPage({
       title: 'Kullanıcı Yönetimi | Tahakkuk',
       description:
-        'Tahakkuk ayarlarında kullanıcı yönetimi: kurumunuza bağlı kullanıcıları listeleyin; yöneticiler kullanıcı ve kurum atamalarını yapar.',
-      path: '/modules/ayarlar/kullanici-yonetimi',
+        'Tahakkuk kullanıcı yönetimi: kurumunuza bağlı kullanıcıları listeleyin; site ve kurum yöneticileri kullanıcı ve kurum atamalarını yapar.',
+      path: '/modules/kullanici-yonetimi',
     });
     void this.load();
   }

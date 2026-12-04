@@ -65,7 +65,15 @@ describe('app routes', () => {
 
   it('misafirler ayarlar modülüne gidemez', async () => {
     const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/modules/ayarlar/kullanici-yonetimi');
+    await harness.navigateByUrl('/modules/ayarlar/kurum-bilgileri');
+
+    const router = TestBed.inject(Router);
+    expect(router.url).toContain('/login');
+  });
+
+  it('misafirler kullanıcı yönetimi modülüne gidemez', async () => {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/modules/kullanici-yonetimi');
 
     const router = TestBed.inject(Router);
     expect(router.url).toContain('/login');

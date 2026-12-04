@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { SeoService } from '../../core/seo.service';
+import { KimlikService } from '../../core/kimlik.service';
 
 interface HomeModule {
   code: string;
@@ -18,6 +19,13 @@ interface HomeModule {
 })
 export class HomeComponent {
   private readonly seoService = inject(SeoService);
+  private readonly kimlik = inject(KimlikService);
+
+  // Kullanıcı Yönetimi kartı yalnızca site ve kurum yöneticilerine görünür.
+  readonly yoneticiMi = computed(() => {
+    const rol = this.kimlik.role();
+    return rol === 'siteAdmin' || rol === 'orgAdmin';
+  });
 
   constructor() {
     this.seoService.setPage({
@@ -74,6 +82,13 @@ export class HomeComponent {
       title: 'Damga Vergisi Hesaplama',
       description: 'KDV hariç fatura bedeli üzerinden damga vergisi kesintisi hesaplar.',
       path: '/modules/damga-vergisi-modulu',
+    },
+    {
+      code: 'KY',
+      title: 'Kullanıcı Yönetimi',
+      description:
+        'Kullanıcıları ve kurumları yönetin; site ve kurum yöneticileri rol ve kurum ataması yapar.',
+      path: '/modules/kullanici-yonetimi',
     },
   ];
 }

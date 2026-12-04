@@ -1,11 +1,11 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { AuthService } from '../../core/auth.service';
-import { KimlikService } from '../../core/kimlik.service';
-import { AppUser, UserProfileService } from '../../core/user-profile.service';
+import { AuthService } from '../../../core/auth.service';
+import { KimlikService } from '../../../core/kimlik.service';
+import { AppUser, UserProfileService } from '../../../core/user-profile.service';
 import { KullaniciYonetimiComponent } from './kullanici-yonetimi.component';
-import { KurumService } from './kurum.service';
+import { KurumService } from '../../settings/kurum.service';
 
 function kullanici(uid: string, email: string, organizationId: string, role: string): AppUser {
   return {

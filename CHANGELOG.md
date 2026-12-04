@@ -7,6 +7,17 @@ sürümler [Semantic Versioning](https://semver.org/lang/tr/) kurallarına uyar.
 son bileşeni bir artırılır (`0.0.1` → `0.0.2`); `0.0` (major.minor) kısmı yalnızca proje sahibi
 istediğinde değiştirilir.
 
+## [0.0.50] - 2026-12-04
+
+### Değiştirilen
+
+- **Kullanıcı Yönetimi bağımsız modül oldu**: Ayarlar altından çıkarılıp
+  `/modules/kullanici-yonetimi` yoluna taşındı. Yeni `adminGuard` yalnızca site
+  yöneticisi (siteAdmin) ve kurum yöneticisi (orgAdmin) geçerine izin verir; misafirler
+  giriş sayfasına, normal kullanıcılar anasayfaya yönlendirilir. Anasayfadaki kart
+  Yardımcı Modüller altında yalnızca yöneticilere görünür; Ayarlar sayfasında artık
+  yalnızca Kurum Bilgileri sekmesi vardır.
+
 ## [0.0.49] - 2026-12-04
 
 ### Eklenen

@@ -6,15 +6,10 @@
   `kimlikle` eylemi kullanılır (sayfa adıyla çağrılır).### Ayarlar (/modules/ayarlar)
 
 Giriş yapmış kullanıcılara açık ayarlar modülü; üst menü ve mobil menüde **Ayarlar** bağlantısıyle
-açılır (misafirler `/login?returnUrl=...` adresine yönlendirilir). İki alt modülden oluşur:
+açılır (misafirler `/login?returnUrl=...` adresine yönlendirilir). Kurum bilgileri
+burada düzenlenir:
 
-- **Kullanıcı Yönetimi** (`/modules/ayarlar/kullanici-yonetimi`, varsayılan sekme): rol bazlı
-  kullanıcı yönetimi. Site yöneticisi tüm kullanıcı ve kurumları görür; kullanıcılara rol
-  (kullanıcı / kurum yöneticisi / site yöneticisi) ve kurum atar, yeni kurum oluşturur.
-  Kurum yöneticisi kendi kurumunun kullanıcılarını görür, "Kullanıcı ekle" ile hesap açıp
-  kuruma atar ve başka bir kullanıcıyı kurum yöneticisi yapar. Normal kullanıcı kendi
-  kurumunun kullanıcılarını salt okunur görür.
-- **Kurum Bilgileri** (`/modules/ayarlar/kurum-bilgileri`): kurumunuzun bilgileri
+- **Kurum Bilgileri** (`/modules/ayarlar/kurum-bilgileri`, varsayılan sekme): kurumunuzun bilgileri
   `organizations/{organizationId}` Firestore belgesinde tutulur (kurum adı, vergi no, e-posta, adres, il,
   ilçe, telefon ve yetkili kişi alanları); kurum/site yöneticisi düzenleyebilir, kurumu
   olmayan kullanıcıya atama mesajı gösterilir.
@@ -46,9 +41,9 @@ Hesaplama** modülü ise misafirler tarafından da giriş yapılmadan kullanıla
   Her girişte (Google veya e-posta) kullanıcı Firestore `users` koleksiyonuna kaydedilir.
 - **Korumalı alan**: `/profile` ve `/modules/ayarlar` rotaları `authGuard` ile korunur ve
   menülerde yalnızca giriş yapmış kullanıcılara gösterilir; oturum yoksa
-  `/login?returnUrl=...` adresine yönlendirilir. Ayarlar modülü **Kullanıcı Yönetimi**
-  (Firestore'daki kullanıcıların salt okunur listesi) ve **Kurum Bilgileri** alt modüllerinden
-  oluşur.
+  `/login?returnUrl=...` adresine yönlendirilir. `/modules/kullanici-yonetimi` rotası
+  ek olarak `adminGuard` ile korunur: yalnızca site ve kurum yöneticileri açabilir,
+  normal kullanıcılar anasayfaya yönlendirilir.
 - **Misafir erişimi**: `/` (varsayılan sayfa) ve `/anasayfa` misafirlere açıktır; anasayfada
   modül kartları görünür, giriş bağlantısı üst menüde bulunur. `/modules/damga-vergisi-modulu`,
   `/modules/dosya`, `/modules/sozlesmeler`, `/modules/hiktb-liste`, `/modules/tutanak-liste`,
@@ -173,9 +168,9 @@ Firestore hatası girişi engellemez, yalnızca konsola kaydedilir.
 - **Kurumlar** `organizations/{organizationId}` koleksiyonunda tutulur (kurum adı, vergi no, adres,
   iletişim bilgileri, `adminUid`). Kurum oluşturma **site yöneticisine** açıktır.
 - **Kullanıcı ataması** site yöneticisi yapar; **kurum yöneticisi** kendi kurumuna kullanıcı
-  ekler (Ayarlar → Kullanıcı Yönetimi → "Kullanıcı ekle"; hesap ikincil uygulama örneğiyle
+  ekler (Kullanıcı Yönetimi modülü → "Kullanıcı ekle"; hesap ikincil uygulama örneğiyle
   açılır ve otomatik olarak kuruma atanır).
-- **Görünürlük** (Ayarlar → Kullanıcı Yönetimi): site yöneticisi tüm kullanıcı ve kurumları
+- **Görünürlük** (Kullanıcı Yönetimi modülü): site yöneticisi tüm kullanıcı ve kurumları
   görür; kurum yöneticisi ve normal kullanıcı yalnızca **kendi kurumunun** kullanıcılarını
   görür (kurumsuz kullanıcılar listelenmez).
 - **Roller**: `siteAdmin` (her şey), `orgAdmin` (kendi kurumu: kullanıcı ekleme, kurum
@@ -232,8 +227,10 @@ Uygulamada:
 - `/profile` → giriş yapmış kullanıcıların profil bilgileri (korumalı; menüde yalnızca giriş
   yapmışlara görünür).
 - `/modules/ayarlar` → ayarlar modülü (korumalı; menüde yalnızca giriş yapmışlara görünür).
-  Alt modüller: `/modules/ayarlar/kullanici-yonetimi` (varsayılan) ve
-  `/modules/ayarlar/kurum-bilgileri`.
+  Alt modül: `/modules/ayarlar/kurum-bilgileri` (varsayılan).
+- `/modules/kullanici-yonetimi` → kullanıcı yönetimi modülü (`authGuard` + `adminGuard`;
+  yalnızca site ve kurum yöneticileri açabilir, anasayfadaki Yardımcı Modüller kartından
+  yöneticilere görünür).
 - `/policy` → gizlilik politikası (herkese açık; OAuth doğrulamasında kullanılan adres).
 - `/terms` → kullanım koşulları (herkese açık; OAuth doğrulamasında kullanılan adres).
 
@@ -506,18 +503,21 @@ modülü listesindeki **"Hakediş Aç"** düğmesiyledir:
 ### Ayarlar (`/modules/ayarlar`)
 
 Giriş yapmış kullanıcılara açık ayarlar modülü; üst menü ve mobil menüde **Ayarlar** bağlantısıyla
-açılır (misafirler `/login?returnUrl=...` adresine yönlendirilir). İki alt modülden oluşur:
+açılır (misafirler `/login?returnUrl=...` adresine yönlendirilir).
 
-- **Kullanıcı Yönetimi** (`/modules/ayarlar/kullanici-yonetimi`, varsayılan sekme): site
-  yöneticisi tüm kullanıcı ve kurumları görür; kurum yöneticisi kendi kurumunun kullanıcılarını
-  görür ve kullanıcı ekler; normal kullanıcı kendi kurumunu salt okunur görür. Firestore
-  `users` koleksiyonu okunur; e-posta, ad soyad, giriş yöntemi (E-posta/Google), son giriş
-  tarihi görünür.
-- **Kurum Bilgileri** (`/modules/ayarlar/kurum-bilgileri`): kurumunuzun bilgileri Firestore
+- **Kurum Bilgileri** (`/modules/ayarlar/kurum-bilgileri`, varsayılan sekme): kurumunuzun bilgileri Firestore
   `organizations/{organizationId}` belgesinde tutulur. Kurum adı (zorunlu),
   vergi no (10-11 hane), e-posta, adres, il, ilçe, telefon ve yetkili kişi alanları
   düzenlenir; **Kaydet** ile Firestore'a yazılır, modül açılışında mevcut bilgiler otomatik
   yüklenir.
+
+### Kullanıcı Yönetimi (`/modules/kullanici-yonetimi`)
+
+`authGuard` + `adminGuard` ile korunan bağımsız modül: yalnızca site yöneticisi (siteAdmin)
+ve kurum yöneticisi (orgAdmin) açabilir; anasayfadaki Yardımcı Modüller kartı da yalnızca
+yöneticilere görünür. Site yöneticisi tüm kullanıcı ve kurumları görür; kurum yöneticisi
+kendi kurumunun kullanıcılarını görür ve kullanıcı ekler; Firestore `users` koleksiyonu
+okunur; e-posta, ad soyad, giriş yöntemi (E-posta/Google), son giriş tarihi görünür.
 
 ### Biçimler
 
