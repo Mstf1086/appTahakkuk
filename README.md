@@ -551,10 +551,19 @@ anasayfadaki yardımcı modül kartı üzerinden erişilir (menülerde ve giriş
 - **Yapılandırma**: `.env` içindeki `VITE_APPS_SCRIPT_URL` (web app `/exec` adresi) ve
   `VITE_APPS_SCRIPT_SECRET` (yazma eylemleri için paylaşılan gizli anahtar) anahtarları;
   `scripts/generate-env.mjs` bunları `environment.appsScript` altına yazar.
-- **Eylemler**: `ping`, `list`, `ekle`, `guncelle`, `sil`, `sayfalar` (kaynak keşfi) ve
-  `kopyala` (kaynak e-tablodan tüm sayfaları kopyalama; `hedefAdlar` ile ad haritalama).
-  Okuma çağrıları GET, yazma çağrıları saf JSON gövdeyle POST atar; script’in 302 yönlendirmesini
-  `fetch` kendisi takip eder.
+- **Eylemler**: `ping`, `token` (gönderilen token'ın sahibini döner), `list`, `ekle`,
+  `guncelle`, `sil`, `sayfalar` (kaynak keşfi) ve `kopyala` (kaynak e-tablodan tüm sayfaları
+  kopyalama; `hedefAdlar` ile ad haritalama). Okuma çağrıları GET, yazma çağrıları saf JSON
+  gövdeyle POST atar; script’in 302 yönlendirmesini `fetch` kendisi takip eder.
+- **Kimlik doğrulama**: her istek giriş yapan kullanıcının **Firebase ID token'ını** taşır
+  (GET'te `token` sorgu parametresi, POST'ta gövdedeki `token` alanı — Apps Script CORS'ta
+  `Authorization` başlığını okuyamadığı için). `AuthService.veriTasiyiciToken()` token'ı
+  üretir; `AppsScriptDbService` 55 dakika önbellekler ve sonra zorunlu yeniler. Apps Script
+  tarafı (`Code.gs`) token'ı Google kimlik servisiyle doğrular, sonucu 55 dakika CacheService'te
+  tutar; ayrıca `CONFIG.ALLOWED_ORIGINS` dışındaki kaynaklardan gelen istekleri reddeder
+  (uygulama: `https://tahakkuk.web.app`, geliştirme: `http://localhost:4200`). `ping` hariç
+  tüm eylemler geçerli token ister; yazma eylemleri ayrıca secret ister. Script'i dağıtırken
+  `firebaseApiKey_()` içindeki yer tutucuyu gerçek Firebase Web API anahtarıyla değiştirin.
 - **Hata davranışı**: Apps Script hataları HTTP 200 ile HTML sayfası döndürür; servis yanıtı
   ayrıştırıp içindeki okunabilir mesajı `ok: false` + `error` olarak döner, tüm hataları
   `ErrorLogger` ile kaydeder.

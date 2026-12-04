@@ -61,6 +61,21 @@ export class AuthService {
     return this.statePromise;
   }
 
+  // Apps Script veritabanına giden isteklerde kullanılan Firebase ID token'ı.
+  // Token 1 saatte bir biter; forceRefresh ile Apps Script'in önbelleği dışına çıkılır.
+  async veriTasiyiciToken(forceRefresh = false): Promise<string> {
+    const user = this.currentUser();
+    if (!user) {
+      return '';
+    }
+    try {
+      return await user.getIdToken(forceRefresh);
+    } catch (error) {
+      this.logger.warn('Firebase ID token alınamadı', error);
+      return '';
+    }
+  }
+
   async login(email: string, password: string): Promise<void> {
     const client = this.requireAuth();
     await signInWithEmailAndPassword(client, email, password);

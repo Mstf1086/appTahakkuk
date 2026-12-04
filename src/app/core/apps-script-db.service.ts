@@ -2,6 +2,7 @@ import { Injectable, InjectionToken, inject } from '@angular/core';
 import { environment } from '../../environments/environment';
 import { ErrorLogger } from './error-logger';
 import { KimlikService } from './kimlik.service';
+import { AuthService } from './auth.service';
 
 export interface AppsScriptDbConfig {
   url: string;
@@ -42,8 +43,15 @@ export class AppsScriptDbService {
   private readonly logger = inject(ErrorLogger);
   private readonly config = inject(APPS_SCRIPT_DB_CONFIG);
   private readonly kimlik = inject(KimlikService);
+  private readonly auth = inject(AuthService);
 
   readonly configured = Boolean(this.config.url);
+
+  // Firebase ID token'ı oturumda bir kez alınır; Firebase SDK zaten 1 saat boyunca
+  // geçerli bir token üretir. Süre dolmadan (55. dakikada) yenilenir.
+  private static readonly TOKEN_OMUR_MS = 55 * 60 * 1000;
+  private tokenOnbellek: { deger: string; zaman: number } | null = null;
+
   // Kullanıcı kayıtları paylaşılan veritabanında ayrıştırıldığı için istekler kimlikle gider.
   kullaniciId(): string {
     return this.kimlik.kullaniciId();
@@ -55,6 +63,21 @@ export class AppsScriptDbService {
 
   kimlikHazir(): boolean {
     return this.kimlik.hazir();
+  }
+
+  // Giriş yapan kullanıcının Firebase ID token'ını (önbellekli) döner; misafirde boş string.
+  private async tasidiTokeni(): Promise<string> {
+    const onbellek = this.tokenOnbellek;
+    if (onbellek && Date.now() - onbellek.zaman < AppsScriptDbService.TOKEN_OMUR_MS) {
+      return onbellek.deger;
+    }
+    const token = await this.auth.veriTasiyiciToken(Boolean(onbellek));
+    if (token) {
+      this.tokenOnbellek = { deger: token, zaman: Date.now() };
+    } else {
+      this.tokenOnbellek = null;
+    }
+    return token;
   }
 
   async ping(): Promise<AppsScriptDbResult> {
@@ -162,20 +185,32 @@ export class AppsScriptDbService {
     params: Record<string, string>,
     context: string,
   ): Promise<AppsScriptDbResult> {
+    // Apps Script'te CORS "Authorization" başlığı okunamadığından token sorgu parametresiyle
+    // gider; script tarafında tek kimlik kanalı olarak doğrulanır.
+    const token = await this.tasidiTokeni();
     const url = new URL(this.baseUrl());
     Object.entries(params).forEach(([key, value]) => url.searchParams.set(key, value));
+    if (token) {
+      url.searchParams.set('token', token);
+    }
     return this.request(url.toString(), { method: 'GET' }, context);
   }
 
   private async post(body: Record<string, unknown>, context: string): Promise<AppsScriptDbResult> {
     // Apps Script web app CORS ön uçuşunu (OPTIONS) yanıtlamaz; text/plain gövdesi ön uçuşu
-    // tetiklemeden POST'u 302 → googleusercontent echo akışına sokar. Gövde yine JSON metindir.
+    // tetiklemeden POST'u 302 → googleusercontent echo akışına sokar. Gövde yine JSON metindir;
+    // Authorization başlığı da CORS ön uçuşunu tetikleyeceği için token gövdeye yazılır.
+    const token = await this.tasidiTokeni();
     return this.request(
       this.baseUrl(),
       {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ ...body, secret: this.secret() }),
+        body: JSON.stringify({
+          ...body,
+          ...(token ? { token } : {}),
+          secret: this.secret(),
+        }),
       },
       context,
     );

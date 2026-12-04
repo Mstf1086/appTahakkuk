@@ -7,6 +7,25 @@ sürümler [Semantic Versioning](https://semver.org/lang/tr/) kurallarına uyar.
 son bileşeni bir artırılır (`0.0.1` → `0.0.2`); `0.0` (major.minor) kısmı yalnızca proje sahibi
 istediğinde değiştirilir.
 
+## [0.0.48] - 2026-12-04
+
+### Eklenen
+
+- **Apps Script veritabanına token tabanlı erişim**: artık her istek giriş yapan kullanıcının
+  Firebase ID token'ını taşır. Kullanıcı giriş yaptıktan sonra `AppsScriptDbService` token'ı
+  üretir (55 dakika önbellekli, Firebase SDK 1 saatlik token üretir), isteklerle gönderir;
+  Apps Script token'ı Google kimlik servisiyle (`identitytoolkit accounts:lookup`) doğrular
+  ve sonucu 55 dakika önbelleğe alır.
+- **Origin kısıtı**: Apps Script artık yalnızca `https://tahakkuk.web.app` (ve yerel
+  geliştirme için `http://localhost:4200`) kaynaklı istekleri kabul eder; doğrudan
+  tarayıcıdan/postman'dan script'e erişim engellenir.
+
+### Değiştirilen
+
+- `Code.gs`'te `list` eylemi dahil tüm veri eylemleri için oturum (Firebase token) zorunlu;
+  yalnızca `ping` kimliksiz kalır. Yazma eylemlerinde paylaşılan secret ikinci savunma
+  hattı olarak korunur.
+
 ## [0.0.47] - 2026-12-04
 
 ### Düzeltilen

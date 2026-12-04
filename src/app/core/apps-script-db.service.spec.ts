@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { APPS_SCRIPT_DB_CONFIG } from './apps-script-db.service';
 import { AppsScriptDbService } from './apps-script-db.service';
 import { KimlikService } from './kimlik.service';
+import { AuthService } from './auth.service';
 
 function jsonResponse(body: unknown): Response {
   return {
@@ -26,6 +27,7 @@ function htmlErrorResponse(message: string): Response {
 describe('AppsScriptDbService', () => {
   let fetchMock: ReturnType<typeof vi.fn>;
   let kimlik = { uid: '', kurum: '', rol: '', hazir: false };
+  let tokenMock: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
     fetchMock = vi.fn(async () =>
@@ -33,6 +35,7 @@ describe('AppsScriptDbService', () => {
     );
     vi.stubGlobal('fetch', fetchMock);
     kimlik = { uid: '', kurum: '', rol: '', hazir: false };
+    tokenMock = vi.fn(async () => 'token-' + kimlik.uid);
     await TestBed.configureTestingModule({
       providers: [
         AppsScriptDbService,
@@ -52,6 +55,7 @@ describe('AppsScriptDbService', () => {
             hazir: () => kimlik.hazir,
           },
         },
+        { provide: AuthService, useValue: { veriTasiyiciToken: tokenMock } },
       ],
     }).compileComponents();
   });
@@ -160,6 +164,7 @@ describe('AppsScriptDbService', () => {
   });
 
   it('ekle isteğinde secret gövdeye eklenir', async () => {
+    tokenMock.mockResolvedValue('');
     const service = TestBed.inject(AppsScriptDbService);
     await service.ekle('dosyalar', { 'DOSYA ID': 'DOS-000001' });
 
@@ -170,6 +175,45 @@ describe('AppsScriptDbService', () => {
       data: { 'DOSYA ID': 'DOS-000001' },
       secret: 'gizli',
     });
+  });
+
+  it('girişli kullanıcı GET isteğine Firebase token parametresini ekler', async () => {
+    kimlikAyarla('u1', 'kurum-1');
+    const service = TestBed.inject(AppsScriptDbService);
+    await service.list('dosyalar');
+
+    const url = String(fetchMock.mock.calls[0][0]);
+    expect(url).toContain('token=token-u1');
+  });
+
+  it('girişli kullanıcı POST gövdesine Firebase token ekler', async () => {
+    kimlikAyarla('u1', 'kurum-1');
+    const service = TestBed.inject(AppsScriptDbService);
+    await service.ekle('dosyalar', { 'DOSYA ID': 'DOS-000001' });
+
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body.token).toBe('token-u1');
+  });
+
+  it('token önbelleğe alınır, yalnızca ilk istekte üretilir', async () => {
+    kimlikAyarla('u1', 'kurum-1');
+    const service = TestBed.inject(AppsScriptDbService);
+    await service.list('dosyalar');
+    await service.list('dosyalar');
+
+    expect(tokenMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('misafirken token üretilmez ve isteklere eklenmez', async () => {
+    tokenMock.mockResolvedValue('');
+    const service = TestBed.inject(AppsScriptDbService);
+    await service.list('dosyalar');
+    await service.ekle('dosyalar', { 'DOSYA ID': 'DOS-000001' });
+
+    const url = String(fetchMock.mock.calls[0][0]);
+    expect(url).not.toContain('token=');
+    const body = JSON.parse(fetchMock.mock.calls[1][1].body);
+    expect(body.token).toBeUndefined();
   });
 
   it('HTML hata sayfasını okunabilir hata mesajına çevirir', async () => {
@@ -187,6 +231,7 @@ describe('AppsScriptDbService', () => {
   });
 
   it('kimlikle isteği kullanıcı ve kurum kimliğini taşır', async () => {
+    tokenMock.mockResolvedValue('');
     const service = TestBed.inject(AppsScriptDbService);
     kimlikAyarla('u1', 'kurum-1');
     await service.kimlikle('dosyalar');
