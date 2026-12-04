@@ -7,6 +7,17 @@ sürümler [Semantic Versioning](https://semver.org/lang/tr/) kurallarına uyar.
 son bileşeni bir artırılır (`0.0.1` → `0.0.2`); `0.0` (major.minor) kısmı yalnızca proje sahibi
 istediğinde değiştirilir.
 
+## [0.0.53] - 2026-12-04
+
+### Düzeltilen
+
+- **Kullanıcı Yönetimi sayfa stili onarıldı**: modül Ayarlar'dan bağımsız modüle taşınırken
+  stil dosyası eksik kalmıştı; `form-panel`, `field`, `field-row`, `menu-bar`, `action`
+  (birincil/küçük varyantlar dahil), `form-success` ve `role-select` sınıfları tanımsız olduğu
+  için formlar, düğmeler ve tablodaki rol/kurum seçim kutuları bozuk görünüyordu. Tüm sınıflar
+  Kurum Bilgileri sayfasıyla tutarlı biçimde tanımlandı; 900 px altı ekranlar için araç çubuğu
+  ve tablo hücre boşlukları düzenlendi.
+
 ## [0.0.52] - 2026-12-04
 
 ### Değiştirilen
