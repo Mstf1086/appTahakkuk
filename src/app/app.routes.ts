@@ -33,12 +33,28 @@ export const routes: Routes = [
         title: 'Dosya Modülü | Tahakkuk',
       },
       {
+        path: 'modules/sozlesmeler',
+        loadComponent: () =>
+          import('./features/modules/contracts/contracts-liste.component').then(
+            (m) => m.ContractsListeComponent,
+          ),
+        title: 'Sözleşmeler | Tahakkuk',
+      },
+      {
         path: 'modules/sozlesme/:recordNumber',
         loadComponent: () =>
           import('./features/modules/contracts/contracts.component').then(
             (m) => m.ContractsComponent,
           ),
         title: 'Sözleşme Modülü | Tahakkuk',
+      },
+      {
+        path: 'modules/hiktb-liste',
+        loadComponent: () =>
+          import('./features/modules/hiktb/hiktb-liste.component').then(
+            (m) => m.HiktbListeComponent,
+          ),
+        title: 'Hizmet İşleri Kabul Teklif Belgeleri | Tahakkuk',
       },
       {
         path: 'modules/hiktb/:recordNumber/:contractId',
@@ -48,6 +64,14 @@ export const routes: Routes = [
         title: 'Hizmet İşleri Kabul Teklif Belgesi | Tahakkuk',
       },
       {
+        path: 'modules/tutanak-liste',
+        loadComponent: () =>
+          import('./features/modules/hiktb-tutanak/tutanak-liste.component').then(
+            (m) => m.TutanakListeComponent,
+          ),
+        title: 'Hizmet İşleri Kabul Tutanakları | Tahakkuk',
+      },
+      {
         path: 'modules/tutanak/:recordNumber/:contractId/:belgeId',
         canActivate: [hiktbContractGuard],
         loadComponent: () =>
@@ -55,6 +79,14 @@ export const routes: Routes = [
             (m) => m.TutanakComponent,
           ),
         title: 'Hizmet İşleri Kabul Tutanağı | Tahakkuk',
+      },
+      {
+        path: 'modules/hakedis-liste',
+        loadComponent: () =>
+          import('./features/modules/hakedis/hakedis-liste.component').then(
+            (m) => m.HakedisListeComponent,
+          ),
+        title: 'Hakediş Raporları | Tahakkuk',
       },
       {
         path: 'modules/hakedis/:recordNumber/:contractId/:belgeId/:tutanakId',

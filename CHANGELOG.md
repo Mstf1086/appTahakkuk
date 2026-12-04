@@ -7,6 +7,33 @@ sürümler [Semantic Versioning](https://semver.org/lang/tr/) kurallarına uyar.
 son bileşeni bir artırılır (`0.0.1` → `0.0.2`); `0.0` (major.minor) kısmı yalnızca proje sahibi
 istediğinde değiştirilir.
 
+## [0.0.46] - 2026-12-04
+
+### Eklenen
+
+- **Anasayfada asıl modül kartları**: Sözleşmeler, Hizmet İşleri Kabul Teklif Belgeleri
+  (HİKTB), Hizmet İşleri Kabul Tutanakları ve Hakediş Raporları için ayrı liste modülleri
+  eklendi ve anasayfa "Ana Modüller" kartına eklendi. Her liste tüm kayıtları veritabanından
+  okur, satırın üzerinde arama alanı vardır; "Ara" düğmesine basılınca tüm sütunlarda filtre
+  uygulanır, her satırda ilgili modülü açan "Aç" / "Belge Aç" düğmesi bulunur.
+  Yeni yollar: `/modules/sozlesmeler`, `/modules/hiktb-liste`, `/modules/tutanak-liste`,
+  `/modules/hakedis-liste` (herkese açık; ortak `generic-liste` şablonu kullanılır).
+- **Kullanıcı Yönetimi arama alanı**: ayarlardaki kullanıcı tablosunda e-posta, ad soyad,
+  kurum ve role göre anlık filtreleme; tablonun altında kaç kullanıcının listelendiğini
+  gösteren not eklendi.
+- **Site yöneticisi kullanıcı eklerken kurum seçebilir**: yeni kullanıcı ilk kuruma değil,
+  seçilen kuruma atanır (kurum admini için davranış değişmedi — kendi kurumuna atar).
+
+### Düzeltilen
+
+- Kullanıcı tablosunun boş durum satırındaki hatalı sütun sayısı (`colspan`) yönetici/
+  normal kullanıcı görünümüne göre düzeltildi.
+
+### Kaldırılan
+
+- Firestore'daki eski `kullanıcılar` ve `sistem` koleksiyonları silindi; veritabanında
+  yalnızca `users` ve `organizations` kaldı.
+
 ## [0.0.45] - 2026-12-04
 
 ### Değiştirilen

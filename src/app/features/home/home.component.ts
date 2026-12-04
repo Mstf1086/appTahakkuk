@@ -23,8 +23,9 @@ export class HomeComponent {
     this.seoService.setPage({
       title: 'Anasayfa | Tahakkuk',
       description:
-        'Tahakkuk anasayfasından modüllere erişin: dosya modülünde iş kayıtlarını yönetin ve veritabanına kaydedin, damga vergisi hesaplama aracıyla kesintileri hesaplayın.',
-      keywords: 'tahakkuk, anasayfa, dosya modülü, damga vergisi hesaplama',
+        'Tahakkuk anasayfasından modüllere erişin: dosya, sözleşme, kabul teklif belgesi, kabul tutanağı ve hakediş raporu modülleriyle damga vergisi hesaplama aracı.',
+      keywords:
+        'tahakkuk, anasayfa, dosya modülü, sözleşme, kabul teklif belgesi, kabul tutanağı, hakediş raporu, damga vergisi hesaplama',
       path: '/anasayfa',
     });
   }
@@ -41,7 +42,29 @@ export class HomeComponent {
       code: 'SZ',
       title: 'Sözleşme Modülü',
       description:
-        'Dosya kayıtlarına bağlı sözleşmeleri yönetin; kayıtlar "sözleşmeler" tablosuna otomatik yazılır. Erişim Dosya Modülü\'ndeki "Sözleşme Aç" düğmesiyle sağlanır.',
+        'Tüm sözleşmeleri tek listede arayın ve açın; sözleşme yönetimi Dosya Modülü\'ndeki "Sözleşme Aç" düğmesiyle yapılır.',
+      path: '/modules/sozlesmeler',
+    },
+    {
+      code: 'HK',
+      title: 'Hizmet İşleri Kabul Teklif Belgesi',
+      description:
+        'Tüm kabul teklif belgelerini (KİK056.0/H) listede arayın; "Aç" düğmesi belgeyi HİKTB modülünde görüntüler.',
+      path: '/modules/hiktb-liste',
+    },
+    {
+      code: 'TK',
+      title: 'Hizmet İşleri Kabul Tutanağı',
+      description:
+        'Tüm kabul tutanaklarını (KİK057.0/H) listede arayın; "Aç" düğmesi tutanağı tutanak modülünde görüntüler.',
+      path: '/modules/tutanak-liste',
+    },
+    {
+      code: 'HR',
+      title: 'Hakediş Raporu',
+      description:
+        'Tüm hakediş raporlarını listede arayın; "Aç" düğmesi raporu hakediş modülünde görüntüler.',
+      path: '/modules/hakedis-liste',
     },
   ];
 

@@ -35,8 +35,20 @@ export class KullaniciYonetimiComponent {
   readonly yonetici = computed(() => this.siteAdmin() || this.kurumAdmin());
 
   // Görünürlük: site admin tüm kullanıcıları görür; diğerleri yalnızca kendi kurumunun
-  // kullanıcılarını (kurumu atanmamış kullanıcılar listelenmez).
+  // kullanıcılarını (kurumu atanmamış kullanıcılar listelenmez). Arama kutusu filtreler.
+  readonly kullaniciArama = signal('');
   readonly gorunenKullanicilar = computed(() => {
+    const term = this.kullaniciArama().trim().toLocaleLowerCase('tr');
+    return this.temelKullaniciListesi().filter((user) => {
+      if (!term) {
+        return true;
+      }
+      const metinler = [user.email, user.displayName, this.kurumAdi(user.organizationId), this.rolEtiketi(user.role)];
+      return metinler.some((metin) => (metin ?? '').toLocaleLowerCase('tr').includes(term));
+    });
+  });
+
+  private readonly temelKullaniciListesi = computed(() => {
     if (this.siteAdmin()) {
       return this.kullanicilar();
     }
@@ -60,6 +72,7 @@ export class KullaniciYonetimiComponent {
   );
 
   readonly yeniKullanici = { eposta: '', sifre: '', adSoyad: '' };
+  readonly yeniKullaniciKurumId = signal('');
   readonly yeniKurum = signal('');
 
   constructor() {
@@ -133,7 +146,9 @@ export class KullaniciYonetimiComponent {
       this.actionError.set('E-posta ve şifre zorunludur.');
       return;
     }
-    const hedefKurumId = this.siteAdmin() ? (this.kurumlar()[0]?.organizationId ?? '') : this.kurumId();
+    const hedefKurumId = this.siteAdmin()
+      ? (this.yeniKullaniciKurumId() || (this.kurumlar()[0]?.organizationId ?? ''))
+      : this.kurumId();
     if (!hedefKurumId) {
       this.actionError.set('Kullanıcı eklemek için önce bir kurum seçin/atanın.');
       return;

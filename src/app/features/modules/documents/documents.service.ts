@@ -8,6 +8,7 @@ import {
   DocumentRecord,
   createRecordId,
   createRecordNumber,
+  fromSheetRow,
   mergeSheetRecords,
   sortRecords,
   toSheetRow,
@@ -92,6 +93,15 @@ export class DocumentsService {
 
   find(id: string): DocumentRecord | undefined {
     return this.recordsSignal().find((record) => record.id === id);
+  }
+
+  // Veritabanındaki "dosyalar" sayfasını yalnızca okur; listeye yazmadan tüm kayıtları döner.
+  // Sözleşme listeleme bileşeni kayıt bilgisi (işin adı/türü) için bunu kullanır.
+  async readAllFromDb(): Promise<DocumentRecord[]> {
+    const rows = await this.db.loadSheetRows(DOCUMENTS_SHEET_NAME, [...DOCUMENT_SHEET_HEADERS]);
+    return rows
+      .map((row) => fromSheetRow(row))
+      .filter((record): record is DocumentRecord => record !== null);
   }
 
   // Veritabanından okunan kayıtları listeye ekler (yinelenenler atlanır); eklenen sayıyı döner.

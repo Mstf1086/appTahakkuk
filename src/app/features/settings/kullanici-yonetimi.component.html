@@ -23,6 +23,20 @@
   @if (loading()) {
     <p class="loading-state"><span class="spinner" aria-hidden="true"></span> Yükleniyor…</p>
   } @else {
+    <form class="search-bar" role="search" (submit)="$event.preventDefault()">
+      <input
+        type="search"
+        name="q"
+        [value]="kullaniciArama()"
+        (input)="kullaniciArama.set($any($event.target).value)"
+        placeholder="E-posta, ad soyad, kurum veya rol ara…"
+        aria-label="Kullanıcılarda ara"
+      />
+ @if (kullaniciArama()) {
+        <button type="button" class="action" (click)="kullaniciArama.set('')">Temizle</button>
+      }
+    </form>
+
     @if (kurumAdmin() || siteAdmin()) {
       <section class="form-panel">
         <h3>Kullanıcı ekle</h3>
@@ -39,8 +53,21 @@
             <label for="yeniAd">Ad soyad</label>
             <input id="yeniAd" type="text" [value]="yeniKullanici.adSoyad" (input)="yeniKullanici.adSoyad = $any($event.target).value" autocomplete="off" />
           </div>
+          @if (siteAdmin()) {
+            <div class="field">
+              <label for="yeniKullaniciKurum">Kurum</label>
+              <select id="yeniKullaniciKurum" [value]="yeniKullaniciKurumId()" (change)="yeniKullaniciKurumId.set($any($event.target).value)">
+                <option value="">Kurum seçin</option>
+                @for (kurum of kurumlar(); track kurum.organizationId) {
+                  <option [value]="kurum.organizationId">{{ kurum.name }}</option>
+                }
+              </select>
+            </div>
+          }
         </div>
-        <p class="subtitle">Kullanıcı mevcut kurumunuza atanır.</p>
+        <p class="subtitle">
+          {{ siteAdmin() ? 'Kullanıcı seçilen kuruma atanır.' : 'Kullanıcı mevcut kurumunuza atanır.' }}
+        </p>
         <div class="menu-bar">
           <button type="button" class="action action--primary" (click)="kullaniciEkle()">Ekle</button>
         </div>
@@ -102,12 +129,13 @@
             </tr>
           } @empty {
             <tr>
-              <td colspan="6">Bu kuruma ait kullanıcı yok.</td>
+              <td [attr.colspan]="yonetici() ? 6 : 5">Aramaya uyan kullanıcı yok.</td>
             </tr>
           }
         </tbody>
       </table>
     </div>
+    <p class="table-note">{{ gorunenKullanicilar().length }} / {{ kullanicilar().length }} kullanıcı listeleniyor.</p>
 
     @if (siteAdmin()) {
       <section class="form-panel">

@@ -51,15 +51,19 @@ Hesaplama** modülü ise misafirler tarafından da giriş yapılmadan kullanıla
   oluşur.
 - **Misafir erişimi**: `/` (varsayılan sayfa) ve `/anasayfa` misafirlere açıktır; anasayfada
   modül kartları görünür, giriş bağlantısı üst menüde bulunur. `/modules/damga-vergisi-modulu`,
-  `/modules/dosya`, `/modules/sozlesme/:recordNumber`,
-  `/modules/hiktb/:recordNumber/:contractId` ve
+  `/modules/dosya`, `/modules/sozlesmeler`, `/modules/hiktb-liste`, `/modules/tutanak-liste`,
+  `/modules/hakedis-liste`, `/modules/sozlesme/:recordNumber`,
+  `/modules/hiktb/:recordNumber/:contractId`,
   `/modules/tutanak/:recordNumber/:contractId/:belgeId` ve
   `/modules/hakedis/:recordNumber/:contractId/:belgeId/:tutanakId` de herkese açıktır; modüller
   shell içinde
   açıldığı için üst menü ve footer
   misafirler için de görünür.
-- **Modül kategorileri**: anasayfada **Ana Modüller** (Dosya Modülü, altında Sözleşme Modülü
-  tanıtımı) ve **Yardımcı Modüller** (Damga Vergisi Hesaplama) ayrı kartlarda listelenir.
+- **Modül kategorileri**: anasayfada **Ana Modüller** (Dosya Modülü, Sözleşmeler, HİKTB
+  Belgeleri, Kabul Tutanakları, Hakediş Raporları) ve **Yardımcı Modüller** (Damga Vergisi
+  Hesaplama) ayrı kartlarda listelenir. Liste modüllerinde tüm kayıtlar tabloda listelenir;
+  satırın üzerindeki arama alanına yazıp **Ara** düğmesine basınca filtre uygulanır ve her
+  satırda ilgili modülü açan **Aç** düğmesi bulunur.
 - **Damga Vergisi Hesaplama modülü**: KDV hariç fatura bedelinden damga vergisi kesintisi,
   KDV dahil fatura bedeli, tevkifat kesintisi ve ödenecek tutar hesaplanır. Modül yalnızca
   anasayfadaki yardımcı modül kartı üzerinden açılır; menülerde ve giriş ekranında listelenmez.
@@ -206,8 +210,16 @@ Uygulamada:
   ve footer görünür, menülerde listelenmez).
 - `/modules/dosya` → giriş gerektirmeyen dosya modülü (üst menü ve footer görünür, menülerde
   listelenmez).
+- `/modules/sozlesmeler` → tüm sözleşmelerin herkese açık listesi; arama + "Aç"/"Belge Aç"
+  düğmesi (türü hizmet olan kayıtların sözleşmelerinde düğme HİKTB modülünü açar).
+- `/modules/hiktb-liste` → tüm kabul teklif belgelerinin (KİK056.0/H) herkese açık listesi;
+  arama + "Aç" düğmesi ilgili belge modülünü açar.
+- `/modules/tutanak-liste` → tüm kabul tutanaklarının (KİK057.0/H) herkese açık listesi;
+  arama + "Aç" düğmesi ilgili tutanak modülünü açar.
+- `/modules/hakedis-liste` → tüm hakediş raporlarının herkese açık listesi; arama + "Aç"
+  düğmesi ilgili hakediş modülünü açar.
 - `/modules/sozlesme/:recordNumber` → dosya kaydına bağlı sözleşme modülü; erişim Dosya
-  Modülü'ndeki "Sözleşme Aç" düğmesiyledir (menülerde listelenmez).
+  Modülü'ndeki "Sözleşme Aç" düğmesi veya Sözleşmeler listesiyledir (menülerde listelenmez).
 - `/modules/hiktb/:recordNumber/:contractId` → Hizmet İşleri Kabul Teklif Belgesi modülü; yalnızca
   türü "hizmet" olan dosya kaydının sözleşme listesindeki "Belge Aç" düğmesiyle açılır, ilgili
   sözleşmeye bağlıdır (adres ve guard üzerinden doğrulanır; menülerde listelenmez).

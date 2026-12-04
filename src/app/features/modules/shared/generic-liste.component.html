@@ -1,0 +1,72 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <h1>{{ title }}</h1>
+      <p class="subtitle">
+        Kayıtlar veritabanından okunur; arama alanına bir şeyler yazıp "Ara" düğmesine basarak
+        filtreleyin.
+      </p>
+    </div>
+    @if (!user()) {
+      <p class="guest-note">
+        Tüm kayıtları görmek için
+        <a routerLink="/login" [queryParams]="{ returnUrl: currentPath }">giriş yapın</a>.
+      </p>
+    }
+  </header>
+
+  <form class="search-bar" (submit)="ara()" role="search">
+    <input
+      type="search"
+      name="q"
+      [value]="arama.term()"
+      (input)="onAramaInput($event)"
+      placeholder="Aranacak metin…"
+      aria-label="Kayıtlarda ara"
+    />
+    <button type="submit" class="action action--primary">Ara</button>
+    @if (arama.term()) {
+      <button type="button" class="action" (click)="temizle()">Temizle</button>
+    }
+  </form>
+
+  @if (loadError(); as loadErrorText) {
+    <p class="form-error">{{ loadErrorText }}</p>
+  }
+
+  @if (loading()) {
+    <p class="loading-state"><span class="spinner" aria-hidden="true"></span> Yükleniyor…</p>
+  } @else if (rows().length === 0) {
+    <p class="empty-state">Henüz kayıt yok.</p>
+  } @else if (visibleRows().length === 0) {
+    <p class="empty-state">Aramaya uyan kayıt bulunamadı.</p>
+  } @else {
+    <div class="table-wrap">
+      <table class="records">
+        <thead>
+          <tr>
+            @for (column of columns; track column.key) {
+              <th scope="col">{{ column.label }}</th>
+            }
+            <th scope="col">İşlem</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of visibleRows(); track row.id) {
+            <tr>
+              @for (cell of row.cells; track $index) {
+                <td>{{ cell }}</td>
+              }
+              <td>
+                <button type="button" class="action action--small" (click)="open(row)">
+                  {{ row.openLabel }}
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="table-note">{{ visibleRows().length }} / {{ rows().length }} kayıt listeleniyor.</p>
+  }
+</section>
